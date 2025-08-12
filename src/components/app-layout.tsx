@@ -15,6 +15,7 @@ import {
   SidebarFooter,
   SidebarTrigger,
   SidebarInset,
+  useSidebar,
 } from '@/components/ui/sidebar';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
@@ -38,9 +39,9 @@ const Logo = () => (
   </svg>
 );
 
-
-export function AppLayout({ children }: { children: React.ReactNode }) {
+function AppLayoutContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { hasMounted } = useSidebar();
 
   const navItems = [
     { href: '/', label: 'Spreadsheet', icon: Table },
@@ -49,8 +50,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     { href: '/automations', label: 'Automations', icon: Workflow },
   ];
 
+  if (!hasMounted) {
+    return null;
+  }
+
   return (
-    <SidebarProvider>
+    <>
       <Sidebar variant="sidebar" collapsible="icon">
         <SidebarHeader>
           <div className="flex items-center gap-2">
@@ -116,6 +121,15 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         </header>
         <main className="flex-1 p-4 md:p-6">{children}</main>
       </SidebarInset>
+    </>
+  );
+}
+
+
+export function AppLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <SidebarProvider>
+      <AppLayoutContent>{children}</AppLayoutContent>
     </SidebarProvider>
   );
 }
