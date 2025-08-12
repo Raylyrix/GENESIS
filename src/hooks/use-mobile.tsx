@@ -1,4 +1,3 @@
-
 "use client"
 
 import * as React from "react"
@@ -22,5 +21,5 @@ export function useIsMobile() {
     }
   }, [])
 
-  return isMobile;
+  return isMobile
 }
