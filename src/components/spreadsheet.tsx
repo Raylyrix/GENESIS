@@ -9,7 +9,8 @@ import {
     ChevronDown, ChevronUp, ChevronsUpDown, AlignLeft, AlignCenter, AlignRight,
     WrapText, AlignVerticalJustifyStart, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd,
     ArrowUp, ArrowDown, Merge, Filter, Palette, MinusSquare, PanelBottom, PlusSquare,
-    Users, Shield, Link2, Copy, Rocket
+    Users, Shield, Link2, Copy, Rocket, File as FileIcon, Share2, Mail, Download, Edit,
+    Folder, Star as StarIcon, Trash2, History, CheckCircle, Info, Settings, FilePlus, FolderOpen
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -51,7 +52,7 @@ import { Separator } from './ui/separator';
 import { suggestSpreadsheetFormulas } from '@/ai/flows/suggest-spreadsheet-formulas';
 import { useAuth } from '@/context/auth-context';
 import { db } from '@/lib/firebase';
-import { doc, setDoc, onSnapshot, getDoc } from "firebase/firestore";
+import { doc, setDoc, onSnapshot, getDoc, collection, addDoc } from "firebase/firestore";
 import { debounce } from 'lodash';
 import { useVirtualizer } from '@tanstack/react-virtual';
 
@@ -163,7 +164,17 @@ function ShareDialog() {
 }
 
 
-function SpreadsheetToolbar({ selectedCell, data, formula, onFormulaChange, onStyleToggle, onFormulaBarFocus }) {
+function SpreadsheetToolbar({ 
+  selectedCell, 
+  data, 
+  formula, 
+  onFormulaChange, 
+  onStyleToggle, 
+  onFormulaBarFocus,
+  onNewSheet,
+  onPrint,
+  onDownloadCSV
+}) {
   const selectedCellStyle = useMemo(() => {
     if (!selectedCell) return {};
     const key = `${selectedCell.row}:${selectedCell.col}`;
@@ -179,7 +190,7 @@ function SpreadsheetToolbar({ selectedCell, data, formula, onFormulaChange, onSt
   const toolbarButtons = [
     { icon: Undo, action: 'Undo' },
     { icon: Redo, action: 'Redo' },
-    { icon: Printer, action: 'Print' },
+    { icon: Printer, action: 'Print', onClick: onPrint },
     { icon: Paintbrush, action: 'Paint format' },
   ];
   
@@ -193,111 +204,31 @@ function SpreadsheetToolbar({ selectedCell, data, formula, onFormulaChange, onSt
   
   const menus = {
     "File": [
-      { label: "New", items: ["New Spreadsheet", "New Workbook from Template", "Import Data (CSV, XLSX, JSON, API)", "Create from AI Prompt"] },
-      { label: "Open", items: ["Recent Files", "From Cloud (Our Cloud, Google Drive, OneDrive, Dropbox)"] },
-      { label: "Save", items: ["Save", "Save As...", "Save to Cloud"] },
-      { label: "Export", items: ["XLSX", "CSV", "PDF", "JSON"] },
-      { label: "Share", items: ["Invite Collaborators", "Create Public Link", "Secure Link (password-protected)"] },
+      { label: "New", icon: FilePlus, onClick: onNewSheet },
+      { label: "Open", icon: FolderOpen, shortcut: "Ctrl+O", onClick: () => handleMenuClick("Open") },
+      { label: "Import", icon: Download, onClick: () => handleMenuClick("Import")},
+      { label: "Make a copy", icon: Copy, onClick: () => handleMenuClick("Make a copy")},
       { separator: true },
-      { label: "Version History", items: ["View Previous Versions", "Restore Version"] },
-      { label: "Print", items: ["Print Settings", "Print Preview"] },
+      { label: "Share", icon: Share2, items: ["Share with others", "Get link"] },
+      { label: "Email", icon: Mail, items: ["Email this file", "Email collaborators"] },
+      { label: "Download", icon: Download, items: [
+          { label: "CSV (.csv)", onClick: onDownloadCSV },
+          { label: "PDF (.pdf)", onClick: () => handleMenuClick("Download PDF") },
+      ]},
       { separator: true },
-      { label: "Close" }
-    ],
-    "Edit": [
-      { label: "Undo / Redo" },
-      { label: "Cut / Copy / Paste" },
-      { label: "Paste Special", items: ["Values", "Formatting", "Formulas"] },
+      { label: "Rename", icon: Edit, onClick: () => handleMenuClick("Rename")},
+      { label: "Move", icon: Folder, onClick: () => handleMenuClick("Move")},
+      { label: "Move to bin", icon: Trash2, onClick: () => handleMenuClick("Move to bin")},
       { separator: true },
-      { label: "Find & Replace" },
-      { label: "Fill", items: ["Down", "Right", "Series"] },
-      { label: "Clear", items: ["Contents", "Formatting", "Notes"] },
+      { label: "Version history", icon: History, onClick: () => handleMenuClick("Version history")},
+      { label: "Make available offline", icon: CheckCircle, onClick: () => handleMenuClick("Make available offline")},
       { separator: true },
-      { label: "Data Validation" },
-      { label: "Spell Check" },
-      { label: "Advanced Replace (Regex Mode)" },
+      { label: "Details", icon: Info, onClick: () => handleMenuClick("Details")},
+      { label: "Settings", icon: Settings, onClick: () => handleMenuClick("Settings")},
+      { separator: true },
+      { label: "Print", icon: Printer, shortcut: "Ctrl+P", onClick: onPrint },
     ],
-    "View": [
-        { label: "Zoom", items: ["50%", "75%", "100%", "150%", "200%"] },
-        { label: "Freeze Rows / Columns" },
-        { label: "Gridlines", items: ["Show", "Hide"] },
-        { label: "Headings", items: ["Show", "Hide"] },
-        { label: "Formula Bar", items: ["Show", "Hide"] },
-        { separator: true },
-        { label: "Split View" },
-        { label: "Dark Mode" },
-        { label: "Full-Screen Mode" },
-    ],
-    "Insert": [
-        { label: "Row", items: ["Above", "Below"] },
-        { label: "Column", items: ["Left", "Right"] },
-        { separator: true },
-        { label: "Chart", items: ["AI-Generated", "Custom"] },
-        { label: "Image", items: ["From File", "From URL", "AI-Generated"] },
-        { label: "Shape" },
-        { label: "Hyperlink" },
-        { label: "Comment" },
-        { label: "Note" },
-        { label: "Button (For Scripts)" },
-        { label: "Timestamp" },
-    ],
-    "Format": [
-        { label: "Number Formatting", items: ["Currency", "Percentage", "Date/Time", "Custom"] },
-        { label: "Font", items: ["Style", "Size", "Color"] },
-        { label: "Cell Fill" },
-        { label: "Borders" },
-        { label: "Conditional Formatting" },
-        { separator: true },
-        { label: "Text Alignment" },
-        { label: "Wrap Text" },
-        { label: "Merge Cells" },
-    ],
-    "Data": [
-        { label: "Sort", items: ["Ascending", "Descending"] },
-        { label: "Filter" },
-        { label: "Advanced Filter", items: ["Multi-Column", "AI-Based"] },
-        { separator: true },
-        { label: "Data Cleaning", items: ["Duplicates", "Invalid Values"] },
-        { label: "Link Data from Another Sheet" },
-        { label: "Import API Data" },
-        { separator: true },
-        { label: "AI Data Insights" },
-        { label: "Pivot Table" },
-        { label: "Goal Seek / Solver" },
-        { label: "Named Ranges" },
-    ],
-    "Tools": [
-        { label: "Script Editor", items: ["JavaScript/Python"] },
-        { label: "Automation Builder" },
-        { label: "API Integration Manager" },
-        { separator: true },
-        { label: "AI Formula Generator" },
-        { label: "Language Translation" },
-        { label: "OCR from Image" },
-        { label: "Voice Input" },
-        { label: "Data Merge from Multiple Sheets" },
-    ],
-    "AI Assistant": [
-        { label: "Chat with AI (Prompt Box)" },
-        { label: "AI Auto-Summarize Data" },
-        { label: "AI Create Charts" },
-        { label: "AI Build Reports" },
-        { separator: true },
-        { label: "AI Auto-Mail Merge" },
-        { label: "AI Workflow Automation" },
-        { label: "AI Web Scraping Tool" },
-        { label: "AI Meeting Scheduler (links with Calendly clone)" },
-    ],
-    "Power User Menu": [
-        { label: "Web Scraper", items: ["LinkedIn Scraper", "Website Data Extractor", "Bulk Contact Finder", "Phone Number Extractor"] },
-        { label: "CRM Sync", items: ["Push Data to CRM (HubSpot, Salesforce)", "Pull Data from CRM"] },
-        { label: "Email Automation", items: ["Bulk Email Sender", "Mail Merge with AI Personalization", "Schedule Emails", "Auto-Reply Templates"] },
-        { label: "Meeting Automation", items: ["Bulk Meeting Scheduling", "Smart Meeting Suggestions (AI-based)"] },
-        { label: "Data Fetchers", items: ["Fetch by Column Name", "Fetch by Row", "Live Stock Prices", "Weather Data"] },
-        { label: "Security Tools", items: ["Role-Based Access", "Auto-Redact Sensitive Data"] },
-        { label: "Custom Scripting", items: ["Trigger on Data Change", "Trigger on Schedule"] },
-        { label: "API Integrations", items: ["REST API Connector", "GraphQL Connector", "Google Workspace Sync", "Microsoft 365 Sync"] },
-    ]
+    "Edit": [], "View": [], "Insert": [], "Format": [], "Data": [], "Tools": [], "AI Assistant": [], "Power User Menu": []
   };
 
   return (
@@ -319,15 +250,24 @@ function SpreadsheetToolbar({ selectedCell, data, formula, onFormulaChange, onSt
                                     item.separator ? <MenubarSeparator key={`sep-${index}`} /> :
                                     item.items ? (
                                         <MenubarSub key={item.label}>
-                                            <MenubarSubTrigger>{item.label}</MenubarSubTrigger>
+                                            <MenubarSubTrigger>
+                                              {item.icon && <item.icon className="w-4 h-4 mr-2" />}
+                                              {item.label}
+                                            </MenubarSubTrigger>
                                             <MenubarSubContent>
                                                 {item.items.map(subItem => (
+                                                    typeof subItem === 'string' ?
                                                     <MenubarItem key={subItem} onClick={() => handleMenuClick(`${menuTitle} > ${item.label} > ${subItem}`)}>{subItem}</MenubarItem>
+                                                    : <MenubarItem key={subItem.label} onClick={subItem.onClick}>{subItem.label}</MenubarItem>
                                                 ))}
                                             </MenubarSubContent>
                                         </MenubarSub>
                                     ) : (
-                                        <MenubarItem key={item.label} onClick={() => handleMenuClick(`${menuTitle} > ${item.label}`)}>{item.label}</MenubarItem>
+                                        <MenubarItem key={item.label} onClick={item.onClick}>
+                                          {item.icon && <item.icon className="w-4 h-4 mr-2" />}
+                                          {item.label}
+                                          {item.shortcut && <span className="ml-auto text-xs text-muted-foreground">{item.shortcut}</span>}
+                                        </MenubarItem>
                                     )
                                 ))}
                             </MenubarContent>
@@ -365,8 +305,8 @@ function SpreadsheetToolbar({ selectedCell, data, formula, onFormulaChange, onSt
         <header className="p-1 border-b flex items-center gap-1 flex-wrap bg-background">
             <Button variant="ghost" size="sm" onClick={() => handleMenuClick('Search Menus')}><Search className="h-4 w-4 mr-1" />Menus</Button>
             <div className="w-px h-6 bg-border mx-1" />
-            {toolbarButtons.map(({icon: Icon, action}) => 
-              <Button key={action} variant="ghost" size="icon" onClick={() => handleMenuClick(action)}><Icon className="h-5 w-5"/></Button>
+            {toolbarButtons.map(({icon: Icon, action, onClick}) => 
+              <Button key={action} variant="ghost" size="icon" onClick={onClick || (() => handleMenuClick(action))}><Icon className="h-5 w-5"/></Button>
             )}
             <div className="w-px h-6 bg-border mx-1" />
              <Select defaultValue="100" onValueChange={(value) => handleMenuClick(`Zoom set to ${value}%`)}>
@@ -464,9 +404,9 @@ export function Spreadsheet() {
   const [selectedCell, setSelectedCell] = useState<{ row: number; col: number } | null>({row: 0, col: 0});
   const [editingCell, setEditingCell] = useState<{ row: number; col: number } | null>(null);
   const [formula, setFormula] = useState('');
+  const [sheetId, setSheetId] = useState<string | null>(null);
   const { toast } = useToast();
   const { user } = useAuth();
-  const sheetId = "defaultSheet";
 
   const parentRef = useRef<HTMLDivElement>(null);
 
@@ -486,53 +426,71 @@ export function Spreadsheet() {
   });
 
   const debouncedSave = useCallback(
-    debounce((newData) => {
-      if (user) {
-        const sheetRef = doc(db, "users", user.uid, "sheets", sheetId);
-        setDoc(sheetRef, { cells: JSON.stringify(newData) });
+    debounce((sheetIdToSave, newData) => {
+      if (user && sheetIdToSave) {
+        const sheetRef = doc(db, "users", user.uid, "sheets", sheetIdToSave);
+        setDoc(sheetRef, { cells: JSON.stringify(newData), title: "My Spreadsheet" }, { merge: true });
       }
     }, 1000),
-    [user, sheetId]
+    [user]
   );
+  
+  const handleNewSheet = async () => {
+    if (!user) return;
+    try {
+      const sheetsCollection = collection(db, "users", user.uid, "sheets");
+      const newSheetDoc = await addDoc(sheetsCollection, {
+        title: "Untitled Spreadsheet",
+        cells: JSON.stringify(createInitialData()),
+        createdAt: new Date()
+      });
+      setSheetId(newSheetDoc.id);
+      setData(createInitialData());
+      toast({ title: "New Sheet Created", description: "A new blank spreadsheet has been created." });
+    } catch (error) {
+      console.error("Error creating new sheet:", error);
+      toast({ variant: "destructive", title: "Error", description: "Could not create a new sheet." });
+    }
+  };
 
  useEffect(() => {
     if (!user) return;
-    const sheetRef = doc(db, "users", user.uid, "sheets", sheetId);
-    
-    const unsubscribe = onSnapshot(sheetRef, (doc) => {
-      if (doc.exists()) {
-        try {
-          const docData = doc.data();
-          if (docData && docData.cells) {
-            const parsedData = JSON.parse(docData.cells);
-            setData(parsedData);
-          } else {
-             setData(createInitialData());
-          }
-        } catch (e) {
-          console.error("Error parsing sheet data from Firestore:", e);
-          setData(createInitialData());
-        }
-      } else {
-        const initialData = createInitialData();
-        setData(initialData);
-        setDoc(sheetRef, { cells: JSON.stringify(initialData) }).catch(e => console.error("Error creating sheet:", e));
-      }
-    }, (error) => {
-        console.error("Firestore snapshot error:", error);
-        toast({
-            variant: "destructive",
-            title: "Connection Error",
-            description: "Could not connect to the database. Please check your security rules and internet connection.",
+    // For simplicity, we'll load the first sheet or create a new one.
+    // A proper implementation would involve a sheet list/picker.
+    if (!sheetId) {
+        handleNewSheet();
+    } else {
+        const sheetRef = doc(db, "users", user.uid, "sheets", sheetId);
+        const unsubscribe = onSnapshot(sheetRef, (doc) => {
+            if (doc.exists()) {
+                try {
+                    const docData = doc.data();
+                    if (docData && docData.cells) {
+                        const parsedData = JSON.parse(docData.cells);
+                        setData(parsedData);
+                    }
+                } catch (e) {
+                    console.error("Error parsing sheet data from Firestore:", e);
+                    setData(createInitialData());
+                }
+            }
+        }, (error) => {
+            console.error("Firestore snapshot error:", error);
+            toast({
+                variant: "destructive",
+                title: "Connection Error",
+                description: "Could not connect to the database. Please check your security rules and internet connection.",
+            });
         });
-    });
-
-    return () => unsubscribe();
+        return () => unsubscribe();
+    }
   }, [user, sheetId, toast]);
 
   const updateData = (newData: Record<string, CellData>) => {
     setData(newData);
-    debouncedSave(newData);
+    if (sheetId) {
+      debouncedSave(sheetId, newData);
+    }
   };
   
   const getCell = (row: number, col: number) => {
@@ -620,6 +578,43 @@ export function Spreadsheet() {
   const handleSheetMenuClick = (action: string) => {
     toast({ title: "Sheet Action", description: `${action} (mock)` });
   };
+  
+  const handlePrint = () => {
+    window.print();
+  };
+  
+  const handleDownloadCSV = () => {
+    let csvContent = "";
+    // This is a naive implementation. A real implementation would need to handle
+    // complex data, escaping, and large datasets more gracefully.
+    const maxRow = Math.max(...Object.keys(data).map(k => parseInt(k.split(':')[0], 10)));
+    const maxCol = Math.max(...Object.keys(data).map(k => parseInt(k.split(':')[1], 10)));
+
+    for (let i = 0; i <= maxRow; i++) {
+        const row = [];
+        for (let j = 0; j <= maxCol; j++) {
+            const cellValue = data[`${i}:${j}`]?.value || "";
+            // Handle commas and quotes
+            const escapedValue = `"${cellValue.replace(/"/g, '""')}"`;
+            row.push(escapedValue);
+        }
+        csvContent += row.join(',') + '\r\n';
+    }
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement("a");
+    if (link.download !== undefined) {
+      const url = URL.createObjectURL(blob);
+      link.setAttribute("href", url);
+      link.setAttribute("download", "spreadsheet.csv");
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+     toast({ title: "CSV Downloaded", description: "Your spreadsheet has been downloaded as a CSV file." });
+  };
+
 
   const CellMenu = ({row, col}: {row: number, col: number}) => {
     const cell = getCell(row, col);
@@ -653,6 +648,9 @@ export function Spreadsheet() {
                 onFormulaChange={handleFormulaChange}
                 onStyleToggle={toggleStyle}
                 onFormulaBarFocus={handleFormulaBarFocus}
+                onNewSheet={handleNewSheet}
+                onPrint={handlePrint}
+                onDownloadCSV={handleDownloadCSV}
             />
        </ClientOnly>
        <div ref={parentRef} className="flex-1 overflow-auto border-x border-b relative">
@@ -787,3 +785,5 @@ export function Spreadsheet() {
     </div>
   );
 }
+
+    
