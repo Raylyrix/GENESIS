@@ -55,6 +55,7 @@ import { db } from '@/lib/firebase';
 import { doc, setDoc, onSnapshot, getDoc, collection, addDoc } from "firebase/firestore";
 import { debounce } from 'lodash';
 import { useVirtualizer } from '@tanstack/react-virtual';
+import { useApp } from '@/context/app-context';
 
 
 const COLS = 1000;
@@ -72,7 +73,7 @@ type CellData = {
 const createInitialData = (): Record<string, CellData> => {
     const initialData: Record<string, CellData> = {};
 
-    initialData['0:0'] = { value: "Type '=AI(\"your prompt\")' to generate a formula." };
+    initialData['0:0'] = { value: "Type '=AI(\"your prompt\")' or '@genesis your command' to use AI." };
     initialData['1:0'] = { value: 'Innovate Inc.' };
     initialData['1:1'] = { value: 'Jane Doe' };
     initialData['1:2'] = { value: 'jane.doe@innovate.com' };
@@ -407,6 +408,7 @@ export function Spreadsheet() {
   const [sheetId, setSheetId] = useState<string | null>(null);
   const { toast } = useToast();
   const { user } = useAuth();
+  const { setActiveView } = useApp();
 
   const parentRef = useRef<HTMLDivElement>(null);
 
@@ -556,6 +558,12 @@ export function Spreadsheet() {
             });
             newData[key] = { ...cell, value };
         }
+    } else if (value.toLowerCase().startsWith('@genesis')) {
+        const command = value.substring(8).trim();
+        // Set the command in context and open the AI sidebar
+        // This requires a new context value, which I'll add to AppContext
+        setActiveView({type: 'ai', command: command});
+        newData[key] = { ...cell, value: '' }; // Clear the cell after command
     } else {
         newData[key] = { ...cell, value };
     }
@@ -673,7 +681,7 @@ export function Spreadsheet() {
   )};
 
   return (
-    <div className="flex flex-col h-full bg-card shadow-sm p-4">
+    <div className="flex flex-col h-full bg-card shadow-sm">
       <ClientOnly>
         <SpreadsheetToolbar
           selectedCell={selectedCell}
