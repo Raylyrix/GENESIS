@@ -10,20 +10,48 @@ import { useApp } from "@/context/app-context";
 import { ClientOnly } from "@/components/client-only";
 import { useAuth } from "@/context/auth-context";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { SidebarProvider, Sidebar } from "@/components/ui/sidebar";
 
 export default function DashboardPage() {
-  const { activeView, setActiveView } = useApp();
+  const { activeView, setActiveView, sheetData } = useApp();
   const { user, loading } = useAuth();
   const router = useRouter();
+  const [headers, setHeaders] = useState<string[]>([]);
+  const [firstRow, setFirstRow] = useState<Record<string, string>>({});
+
 
   useEffect(() => {
     if (!loading && !user) {
       router.replace('/login');
     }
   }, [user, loading, router]);
+  
+  useEffect(() => {
+      if (sheetData) {
+          const headerKeys: Record<number, string> = {};
+          const newFirstRow: Record<string, string> = {};
+          let maxCol = 0;
+          
+          Object.keys(sheetData).forEach(key => {
+              const [row, col] = key.split(':').map(Number);
+              if (row === 0) {
+                  headerKeys[col] = `{{${sheetData[key].value}}}`;
+                  maxCol = Math.max(maxCol, col);
+              }
+          });
+
+          for(let i = 0; i <= maxCol; i++) {
+              const header = headerKeys[i] || `{{Column${i+1}}}`;
+              const cellValue = sheetData[`1:${i}`]?.value || '';
+              newFirstRow[header] = cellValue;
+          }
+
+          setHeaders(Object.values(headerKeys));
+          setFirstRow(newFirstRow);
+      }
+  }, [sheetData]);
 
   if (loading || !user) {
     return (
@@ -50,7 +78,9 @@ export default function DashboardPage() {
         
         <EmailComposer 
           open={activeView === 'email'} 
-          onOpenChange={(open) => !open && setActiveView(null)} 
+          onOpenChange={(open) => !open && setActiveView(null)}
+          placeholders={headers}
+          firstRowData={firstRow}
         />
         <Scheduler
           open={activeView === 'scheduler'}

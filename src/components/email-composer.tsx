@@ -12,36 +12,46 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { Send, Mail, Paperclip, Minimize, Maximize, Clock, Users, Wand2, Sheet, Sparkles } from 'lucide-react';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Send, Mail, Paperclip, Minimize, Maximize, Clock, Users, Wand2, Sheet, Sparkles, Loader2, Info } from 'lucide-react';
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger, DialogHeader, DialogFooter } from "@/components/ui/dialog";
 import { cn } from '@/lib/utils';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
-
-// Mock data from spreadsheet for preview
-const firstRowData = {
-  '{{FirstName}}': 'Jane',
-  '{{LastName}}': 'Doe',
-  '{{CompanyName}}': 'Innovate Inc.',
-  '{{JobTitle}}': 'Lead Developer',
-  '{{Email}}': 'jane.doe@innovate.com',
-};
+import { useApp } from '@/context/app-context';
+import { generateEmail } from '@/ai/flows/generate-email';
+import { enhanceEmail } from '@/ai/flows/enhance-email';
+import { ScrollArea } from './ui/scroll-area';
+import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 
 
-export function EmailComposer({ open, onOpenChange }: { open: boolean, onOpenChange: (open: boolean) => void }) {
+export function EmailComposer({ 
+    open, 
+    onOpenChange,
+    placeholders,
+    firstRowData
+}: { 
+    open: boolean, 
+    onOpenChange: (open: boolean) => void,
+    placeholders: string[],
+    firstRowData: Record<string, string> 
+}) {
   const { toast } = useToast();
   const [subject, setSubject] = useState("");
   const [to, setTo] = useState("");
-  const [message, setMessage] = useState("Hi {{FirstName}},\n\nI'm reaching out from Cognito Canvas...");
+  const [message, setMessage] = useState("Hi {{FirstName}},\\n\\nI'm reaching out from Cognito Canvas...");
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [isScheduling, setIsScheduling] = useState(false);
   const [isBatching, setIsBatching] = useState(false);
   const [batchSize, setBatchSize] = useState(10);
   const [delay, setDelay] = useState(5);
   const [scheduledDate, setScheduledDate] = useState<Date | undefined>();
+  const { sheetData } = useApp();
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [isEnhancing, setIsEnhancing] = useState(false);
+  const [generatePrompt, setGeneratePrompt] = useState("");
 
 
   const handleSendEmail = () => {
@@ -59,8 +69,13 @@ export function EmailComposer({ open, onOpenChange }: { open: boolean, onOpenCha
   };
   
   const handleLoadFromSheet = () => {
-    setTo(firstRowData['{{Email}}']);
-    toast({ title: "Contacts Loaded", description: "Contact from the first row of the spreadsheet has been loaded."});
+    const emailKey = Object.keys(firstRowData).find(k => k.toLowerCase().includes('email'));
+    if (emailKey) {
+        setTo(firstRowData[emailKey]);
+        toast({ title: "Contact Loaded", description: "Contact from the first row of the spreadsheet has been loaded."});
+    } else {
+        toast({ variant: 'destructive', title: "Email Not Found", description: "Could not find a column with 'email' in the header."});
+    }
   };
 
   const insertPlaceholder = (placeholder: string) => {
@@ -71,13 +86,48 @@ export function EmailComposer({ open, onOpenChange }: { open: boolean, onOpenCha
     return Object.entries(firstRowData).reduce((acc, [placeholder, value]) => {
         return acc.replace(new RegExp(placeholder, 'g'), value);
     }, message);
-  }, [message]);
+  }, [message, firstRowData]);
 
   const previewSubject = useMemo(() => {
     return Object.entries(firstRowData).reduce((acc, [placeholder, value]) => {
         return acc.replace(new RegExp(placeholder, 'g'), value);
     }, subject);
-  }, [subject]);
+  }, [subject, firstRowData]);
+  
+  const handleGenerate = async () => {
+      if (!generatePrompt) return;
+      setIsGenerating(true);
+      try {
+          const res = await generateEmail({ 
+              prompt: generatePrompt, 
+              spreadsheetContext: JSON.stringify(firstRowData) 
+          });
+          setSubject(res.subject);
+          setMessage(res.body);
+          toast({ title: 'Email Generated', description: 'The AI has drafted an email for you.' });
+      } catch (err) {
+          toast({ variant: 'destructive', title: 'Generation Failed', description: 'The AI could not generate an email.' });
+      } finally {
+          setIsGenerating(false);
+          setGeneratePrompt("");
+          // Close dialog if we find a way to do that from here
+      }
+  }
+
+  const handleEnhance = async () => {
+      setIsEnhancing(true);
+      try {
+          const res = await enhanceEmail({ subject, body: message });
+          setSubject(res.enhancedSubject);
+          setMessage(res.enhancedBody);
+          toast({ title: 'Email Enhanced', description: 'The AI has improved your draft.' });
+      } catch (err) {
+          toast({ variant: 'destructive', title: 'Enhancement Failed', description: 'The AI could not enhance the email.' });
+      } finally {
+          setIsEnhancing(false);
+      }
+  }
+
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -101,7 +151,7 @@ export function EmailComposer({ open, onOpenChange }: { open: boolean, onOpenCha
                 </div>
               </div>
               <Button variant="ghost" size="icon" onClick={() => setIsFullScreen(!isFullScreen)}>
-                {isFullScreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
+                {isFullScreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4 />}
               </Button>
             </CardHeader>
             <CardContent className="p-4 space-y-4 flex-1">
@@ -114,6 +164,34 @@ export function EmailComposer({ open, onOpenChange }: { open: boolean, onOpenCha
                     <SelectContent>
                         <SelectItem value="account1">You (user@cognito.app)</SelectItem>
                         <SelectItem value="account2">Support (support@cognito.app)</SelectItem>
+                        <Dialog>
+                            <DialogTrigger asChild>
+                                <Button variant="ghost" className="w-full justify-start pl-2 text-primary">Connect new account...</Button>
+                            </DialogTrigger>
+                             <DialogContent>
+                                <DialogHeader>
+                                <DialogTitle>Connect Gmail Account</DialogTitle>
+                                <DialogDescription>
+                                    To send emails through Gmail, you need to create an App Password.
+                                </DialogDescription>
+                                </DialogHeader>
+                                <Alert>
+                                <Info className="h-4 w-4" />
+                                <AlertTitle>What is an App Password?</AlertTitle>
+                                <AlertDescription>
+                                    An App Password is a 16-digit passcode that gives a less secure app or device permission to access your Google Account. It can only be used with accounts that have 2-Step Verification turned on.
+                                </AlertDescription>
+                                </Alert>
+                                <div className="space-y-2">
+                                <Label htmlFor="app-password">Gmail App Password</Label>
+                                <Input id="app-password" type="password" placeholder="xxxx xxxx xxxx xxxx" />
+                                </div>
+                                <DialogFooter>
+                                <Button>Connect Account</Button>
+                                </DialogFooter>
+                            </DialogContent>
+                        </Dialog>
+
                     </SelectContent>
                 </Select>
               </div>
@@ -121,7 +199,7 @@ export function EmailComposer({ open, onOpenChange }: { open: boolean, onOpenCha
                 <Label htmlFor="to" className="text-right text-muted-foreground">To</Label>
                 <div className="flex items-center gap-2">
                     <Input id="to" placeholder="recipient@example.com" className="flex-1" value={to} onChange={(e) => setTo(e.target.value)} />
-                    <Button variant="secondary" onClick={handleLoadFromSheet}>
+                    <Button variant="secondary" onClick={handleLoadFromSheet} disabled={!firstRowData}>
                         <Sheet className="w-4 h-4 mr-2" />
                         From Sheet
                     </Button>
@@ -131,20 +209,45 @@ export function EmailComposer({ open, onOpenChange }: { open: boolean, onOpenCha
                 <Label htmlFor="subject" className="text-right text-muted-foreground">Subject</Label>
                 <Input id="subject" placeholder="Your subject line" value={subject} onChange={(e) => setSubject(e.target.value)} />
               </div>
-              <div className="space-y-2 h-full flex flex-col">
+              <div className="space-y-2 h-full flex flex-col relative">
                 <Textarea 
                   id="message" 
                   placeholder="Type your message here..." 
-                  className="flex-1 bg-card/50 min-h-[300px]"
+                  className="flex-1 bg-card/50 min-h-[300px] pr-12"
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                 />
+                 <Button variant="ghost" size="icon" className="absolute top-2 right-2 text-muted-foreground hover:text-primary" onClick={handleEnhance} disabled={isEnhancing}>
+                    {isEnhancing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wand2 className="w-4 h-4" />}
+                </Button>
               </div>
             </CardContent>
             <CardFooter className="flex justify-between p-4 border-t border-white/10">
                 <div className="flex items-center gap-2">
                     <Button variant="outline"><Paperclip className="h-4 w-4 mr-2" />Attach File</Button>
-                    <Button variant="outline"><Wand2 className="h-4 w-4 mr-2" />AI Generate</Button>
+                    <Dialog>
+                        <DialogTrigger asChild>
+                            <Button variant="outline"><Wand2 className="h-4 w-4 mr-2" />AI Generate</Button>
+                        </DialogTrigger>
+                        <DialogContent>
+                             <DialogHeader>
+                                <DialogTitle>Generate Email with Genesis AI</DialogTitle>
+                                <DialogDescription>Describe the email you want to write, and Genesis will draft it for you.</DialogDescription>
+                            </DialogHeader>
+                             <Textarea 
+                                placeholder="e.g., Write a follow-up email to a potential client I met at the conference yesterday."
+                                value={generatePrompt}
+                                onChange={e => setGeneratePrompt(e.target.value)}
+                                rows={4}
+                             />
+                             <DialogFooter>
+                                <Button onClick={handleGenerate} disabled={isGenerating}>
+                                    {isGenerating && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                                    Generate
+                                </Button>
+                             </DialogFooter>
+                        </DialogContent>
+                    </Dialog>
                 </div>
                 <Button onClick={handleSendEmail} size="lg" className="bg-primary hover:bg-primary/90">
                     <Send className="h-4 w-4 mr-2" />
@@ -157,21 +260,23 @@ export function EmailComposer({ open, onOpenChange }: { open: boolean, onOpenCha
             <Card className="bg-card/30">
               <CardHeader>
                 <DialogTitle className="text-base flex items-center gap-2"><Sparkles className="text-primary"/>Live Preview</DialogTitle>
-                <DialogDescription>Previewing with data from Sheet1: Row 1</DialogDescription>
+                <DialogDescription>Previewing with data from Sheet: Row 1</DialogDescription>
               </CardHeader>
               <CardContent className="text-sm space-y-2">
                  <p className="font-semibold text-foreground">{previewSubject}</p>
-                 <p className="text-muted-foreground whitespace-pre-wrap">{previewMessage}</p>
+                 <ScrollArea className="h-48">
+                    <p className="text-muted-foreground whitespace-pre-wrap">{previewMessage}</p>
+                 </ScrollArea>
               </CardContent>
             </Card>
             <Card className="bg-card/30">
               <CardHeader>
-                <DialogTitle className="text-base">Placeholders</DialogTitle>
+                <DialogTitle className="text-base">Placeholders from Sheet</DialogTitle>
               </CardHeader>
               <CardContent className="grid grid-cols-2 gap-2">
-                {Object.keys(firstRowData).map(key => (
+                {placeholders.length > 0 ? placeholders.map(key => (
                      <Button key={key} variant="secondary" size="sm" onClick={() => insertPlaceholder(key)}>{key.replace(/[{}]/g, '')}</Button>
-                ))}
+                )) : <p className="text-sm text-muted-foreground col-span-2">No placeholders found in the spreadsheet header (Row 1).</p>}
               </CardContent>
             </Card>
              <Card className="bg-card/30">
