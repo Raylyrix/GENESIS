@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import { useState, useEffect } from 'react';
@@ -43,7 +42,7 @@ export default function LoginPage() {
       } else {
         await createUserWithEmailAndPassword(auth, email, password);
       }
-      // The onAuthStateChanged listener will handle routing
+      // The onAuthStateChanged listener in AuthProvider will handle the redirect.
     } catch (error: any) {
       toast({
         variant: 'destructive',
@@ -61,11 +60,19 @@ export default function LoginPage() {
         await signInWithPopup(auth, new GoogleAuthProvider());
         // The onAuthStateChanged listener will handle routing
     } catch (error: any) {
-        toast({
-            variant: "destructive",
-            title: "Google Sign-In Failed",
-            description: error.message,
-        });
+        if (error.code === 'auth/popup-closed-by-user') {
+            toast({
+                variant: "default",
+                title: "Google Sign-In Cancelled",
+                description: "You closed the Google Sign-In window before completing the process.",
+            });
+        } else {
+            toast({
+                variant: "destructive",
+                title: "Google Sign-In Failed",
+                description: error.message,
+            });
+        }
     } finally {
         setIsGoogleLoading(false);
     }
