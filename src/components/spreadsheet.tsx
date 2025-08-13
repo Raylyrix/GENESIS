@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
@@ -406,7 +407,6 @@ export function Spreadsheet() {
   const [sheetId, setSheetId] = useState<string | null>(null);
   const { toast } = useToast();
   const { user } = useAuth();
-  const [isToolbarVisible, setIsToolbarVisible] = useState(false);
 
   const parentRef = useRef<HTMLDivElement>(null);
 
@@ -673,30 +673,20 @@ export function Spreadsheet() {
   )};
 
   return (
-    <div 
-      className="flex flex-col h-full bg-card shadow-sm p-4 relative"
-      onMouseEnter={() => setIsToolbarVisible(true)}
-      onMouseLeave={() => setIsToolbarVisible(false)}
-    >
-        <div className={cn(
-            "absolute top-4 left-4 right-4 z-30 transition-all duration-300 ease-in-out",
-            isToolbarVisible ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-full pointer-events-none"
-        )}>
-            <ClientOnly>
-                <SpreadsheetToolbar
-                    selectedCell={selectedCell}
-                    data={data}
-                    formula={formula}
-                    onFormulaChange={handleFormulaChange}
-                    onStyleToggle={toggleStyle}
-                    onFormulaBarFocus={handleFormulaBarFocus}
-                    onNewSheet={handleNewSheet}
-                    onPrint={handlePrint}
-                    onDownloadCSV={handleDownloadCSV}
-                />
-            </ClientOnly>
-        </div>
-
+    <div className="flex flex-col h-full bg-card shadow-sm p-4">
+      <ClientOnly>
+        <SpreadsheetToolbar
+          selectedCell={selectedCell}
+          data={data}
+          formula={formula}
+          onFormulaChange={handleFormulaChange}
+          onStyleToggle={toggleStyle}
+          onFormulaBarFocus={handleFormulaBarFocus}
+          onNewSheet={handleNewSheet}
+          onPrint={handlePrint}
+          onDownloadCSV={handleDownloadCSV}
+        />
+      </ClientOnly>
        <div ref={parentRef} className="flex-1 overflow-auto border relative">
         <div
           style={{
@@ -829,3 +819,5 @@ export function Spreadsheet() {
     </div>
   );
 }
+
+    
