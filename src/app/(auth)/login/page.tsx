@@ -16,6 +16,8 @@ import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Rocket } from 'lucide-react';
+import { useAuth } from '@/context/auth-context';
+import { useEffect } from 'react';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -23,6 +25,14 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
   const router = useRouter();
+  const { user, loading } = useAuth();
+
+  useEffect(() => {
+    if (!loading && user) {
+      router.replace('/app');
+    }
+  }, [user, loading, router]);
+
 
   const handleAuthAction = async (action: 'login' | 'signup') => {
     setIsLoading(true);
@@ -32,7 +42,7 @@ export default function LoginPage() {
       } else {
         await createUserWithEmailAndPassword(auth, email, password);
       }
-      router.push('/app');
+      // No need to push, the AuthProvider and root page will handle the redirect
     } catch (error: any) {
       toast({
         variant: 'destructive',
@@ -49,7 +59,7 @@ export default function LoginPage() {
     try {
       const provider = new GoogleAuthProvider();
       await signInWithPopup(auth, provider);
-      router.push('/app');
+      // No need to push, the AuthProvider and root page will handle the redirect
     } catch (error: any) {
       toast({
         variant: 'destructive',
@@ -60,6 +70,14 @@ export default function LoginPage() {
       setIsLoading(false);
     }
   };
+
+  if (loading || user) {
+     return (
+      <div className="flex h-screen w-screen items-center justify-center bg-background">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-secondary">
