@@ -188,10 +188,10 @@ function SpreadsheetToolbar({ selectedCell, data, formula, onFormulaChange, onSt
                         <MenubarMenu key={menu}>
                             <MenubarTrigger className="text-sm h-auto px-2 py-1">{menu}</MenubarTrigger>
                              <MenubarContent>
-                                <MenubarItem>Action 1</MenubarItem>
-                                <MenubarItem>Action 2</MenubarItem>
+                                <MenubarItem onClick={() => handleMenuClick(`${menu} > Action 1`)}>Action 1</MenubarItem>
+                                <MenubarItem onClick={() => handleMenuClick(`${menu} > Action 2`)}>Action 2</MenubarItem>
                                 <MenubarSeparator />
-                                <MenubarItem>Action 3</MenubarItem>
+                                <MenubarItem onClick={() => handleMenuClick(`${menu} > Action 3`)}>Action 3</MenubarItem>
                             </MenubarContent>
                         </MenubarMenu>
                     ))}
@@ -202,11 +202,11 @@ function SpreadsheetToolbar({ selectedCell, data, formula, onFormulaChange, onSt
                 <Button variant="ghost" size="icon" onClick={() => handleMenuClick('Comments')}><MessageSquare className="h-5 w-5"/></Button>
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" onClick={() => handleMenuClick('Video Call')}><Video className="h-5 w-5"/></Button>
+                        <Button variant="ghost" size="icon"><Video className="h-5 w-5"/></Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent>
-                        <DropdownMenuItem>Google Meet</DropdownMenuItem>
-                        <DropdownMenuItem>Zoom</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleMenuClick('Start Google Meet')}>Google Meet</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleMenuClick('Start Zoom')}>Zoom</DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
                 <Dialog>
@@ -231,7 +231,7 @@ function SpreadsheetToolbar({ selectedCell, data, formula, onFormulaChange, onSt
               <Button key={action} variant="ghost" size="icon" onClick={() => handleMenuClick(action)}><Icon className="h-5 w-5"/></Button>
             )}
             <div className="w-px h-6 bg-border mx-1" />
-             <Select defaultValue="100">
+             <Select defaultValue="100" onValueChange={(value) => handleMenuClick(`Zoom set to ${value}%`)}>
                 <SelectTrigger className="w-24 h-8 text-sm">
                     <SelectValue />
                 </SelectTrigger>
@@ -240,10 +240,10 @@ function SpreadsheetToolbar({ selectedCell, data, formula, onFormulaChange, onSt
                 </SelectContent>
             </Select>
             <div className="w-px h-6 bg-border mx-1" />
-            <Button variant="ghost" size="icon"><DollarSign className="h-5 w-5"/></Button>
-            <Button variant="ghost" size="icon"><Percent className="h-5 w-5"/></Button>
+            <Button variant="ghost" size="icon" onClick={() => handleMenuClick('Format as currency')}><DollarSign className="h-5 w-5"/></Button>
+            <Button variant="ghost" size="icon" onClick={() => handleMenuClick('Format as percent')}><Percent className="h-5 w-5"/></Button>
             <div className="w-px h-6 bg-border mx-1" />
-            <Select defaultValue="Default">
+            <Select defaultValue="Default" onValueChange={(value) => handleMenuClick(`Font changed to ${value}`)}>
                 <SelectTrigger className="w-32 h-8 text-sm">
                     <SelectValue />
                 </SelectTrigger>
@@ -254,9 +254,9 @@ function SpreadsheetToolbar({ selectedCell, data, formula, onFormulaChange, onSt
                 </SelectContent>
             </Select>
             <div className="flex items-center border rounded-md h-8">
-                <Button variant="ghost" size="icon" className="h-full w-8 border-r rounded-r-none"><Minus className="h-4 w-4" /></Button>
+                <Button variant="ghost" size="icon" className="h-full w-8 border-r rounded-r-none" onClick={() => handleMenuClick('Decrease font size')}><Minus className="h-4 w-4" /></Button>
                 <Input type="number" defaultValue={10} className="w-12 h-full text-center border-0 focus-visible:ring-0 p-0" />
-                <Button variant="ghost" size="icon" className="h-full w-8 border-l rounded-l-none"><Plus className="h-4 w-4" /></Button>
+                <Button variant="ghost" size="icon" className="h-full w-8 border-l rounded-l-none" onClick={() => handleMenuClick('Increase font size')}><Plus className="h-4 w-4" /></Button>
             </div>
             <div className="w-px h-6 bg-border mx-1" />
             {formatButtons.map(({icon: Icon, style, variant, action}) => (
@@ -374,6 +374,10 @@ export function Spreadsheet() {
         setEditingCell(selectedCell);
     }
   };
+  
+  const handleSheetMenuClick = (action: string) => {
+    toast({ title: "Sheet Action", description: `${action} (mock)` });
+  };
 
   const CellMenu = ({row, col}: {row: number, col: number}) => (
     <DropdownMenu>
@@ -460,8 +464,8 @@ export function Spreadsheet() {
         </Table>
       </div>
       <div className="flex items-center gap-2 p-1 border-t bg-background rounded-b-lg">
-          <Button variant="ghost" size="icon"><PlusSquare className="h-5 w-5" /></Button>
-          <Button variant="ghost" size="icon"><PanelBottom className="h-5 w-5" /></Button>
+          <Button variant="ghost" size="icon" onClick={() => handleSheetMenuClick('Add Sheet')}><PlusSquare className="h-5 w-5" /></Button>
+          <Button variant="ghost" size="icon" onClick={() => handleSheetMenuClick('List all sheets')}><PanelBottom className="h-5 w-5" /></Button>
           <div className="flex items-center">
             <Button variant="secondary" size="sm" className="rounded-r-none border-r-0 h-8">Sheet1</Button>
             <DropdownMenu>
@@ -469,9 +473,9 @@ export function Spreadsheet() {
                     <Button variant="secondary" size="icon" className="h-8 w-8 rounded-l-none border-l-0"><ChevronDown className="h-4 w-4" /></Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent>
-                    <DropdownMenuItem>Rename</DropdownMenuItem>
-                    <DropdownMenuItem>Delete</DropdownMenuItem>
-                    <DropdownMenuItem>Duplicate</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => handleSheetMenuClick('Rename Sheet1')}>Rename</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => handleSheetMenuClick('Delete Sheet1')}>Delete</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => handleSheetMenuClick('Duplicate Sheet1')}>Duplicate</DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -479,5 +483,7 @@ export function Spreadsheet() {
     </div>
   );
 }
+
+    
 
     
