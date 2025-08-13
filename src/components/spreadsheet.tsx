@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
@@ -407,6 +406,7 @@ export function Spreadsheet() {
   const [sheetId, setSheetId] = useState<string | null>(null);
   const { toast } = useToast();
   const { user } = useAuth();
+  const [isToolbarVisible, setIsToolbarVisible] = useState(false);
 
   const parentRef = useRef<HTMLDivElement>(null);
 
@@ -435,17 +435,18 @@ export function Spreadsheet() {
     [user]
   );
   
-  const handleNewSheet = async () => {
+ const handleNewSheet = async () => {
     if (!user) return;
     try {
       const sheetsCollection = collection(db, "users", user.uid, "sheets");
+      // Check for existing sheets first to determine if we should create a new one.
       const newSheetDoc = await addDoc(sheetsCollection, {
         title: "Untitled Spreadsheet",
         cells: JSON.stringify(createInitialData()),
         createdAt: new Date()
       });
       setSheetId(newSheetDoc.id);
-      setData(createInitialData());
+      setData(createInitialData()); // Set local data to initial state
       toast({ title: "New Sheet Created", description: "A new blank spreadsheet has been created." });
     } catch (error) {
       console.error("Error creating new sheet:", error);
@@ -455,11 +456,44 @@ export function Spreadsheet() {
 
  useEffect(() => {
     if (!user) return;
+    
     // For simplicity, we'll load the first sheet or create a new one.
     // A proper implementation would involve a sheet list/picker.
+    const bootstrapSheet = async () => {
+        const sheetRef = doc(db, "users", user.uid, "sheets", "default"); // Use a predictable ID
+        const docSnap = await getDoc(sheetRef);
+
+        if (docSnap.exists()) {
+            try {
+                const docData = docSnap.data();
+                if (docData && docData.cells) {
+                    const parsedData = JSON.parse(docData.cells);
+                    setData(parsedData);
+                    setSheetId("default");
+                }
+            } catch (e) {
+                console.error("Error parsing sheet data from Firestore:", e);
+                setData(createInitialData());
+                setSheetId("default");
+            }
+        } else {
+            // Document doesn't exist, create it with initial data
+            const initialData = createInitialData();
+            await setDoc(sheetRef, { 
+                cells: JSON.stringify(initialData), 
+                title: "My First Spreadsheet",
+                createdAt: new Date() 
+            });
+            setData(initialData);
+            setSheetId("default");
+        }
+    };
+    
     if (!sheetId) {
-        handleNewSheet();
-    } else {
+        bootstrapSheet();
+    }
+
+    if (sheetId) {
         const sheetRef = doc(db, "users", user.uid, "sheets", sheetId);
         const unsubscribe = onSnapshot(sheetRef, (doc) => {
             if (doc.exists()) {
@@ -471,7 +505,7 @@ export function Spreadsheet() {
                     }
                 } catch (e) {
                     console.error("Error parsing sheet data from Firestore:", e);
-                    setData(createInitialData());
+                    // Avoid resetting data if parse fails, could be a transient issue
                 }
             }
         }, (error) => {
@@ -639,21 +673,31 @@ export function Spreadsheet() {
   )};
 
   return (
-    <div className="flex flex-col h-full bg-card shadow-sm p-4">
-       <ClientOnly>
-            <SpreadsheetToolbar
-                selectedCell={selectedCell}
-                data={data}
-                formula={formula}
-                onFormulaChange={handleFormulaChange}
-                onStyleToggle={toggleStyle}
-                onFormulaBarFocus={handleFormulaBarFocus}
-                onNewSheet={handleNewSheet}
-                onPrint={handlePrint}
-                onDownloadCSV={handleDownloadCSV}
-            />
-       </ClientOnly>
-       <div ref={parentRef} className="flex-1 overflow-auto border-x border-b relative">
+    <div 
+      className="flex flex-col h-full bg-card shadow-sm p-4 relative"
+      onMouseEnter={() => setIsToolbarVisible(true)}
+      onMouseLeave={() => setIsToolbarVisible(false)}
+    >
+        <div className={cn(
+            "absolute top-4 left-4 right-4 z-30 transition-all duration-300 ease-in-out",
+            isToolbarVisible ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-full pointer-events-none"
+        )}>
+            <ClientOnly>
+                <SpreadsheetToolbar
+                    selectedCell={selectedCell}
+                    data={data}
+                    formula={formula}
+                    onFormulaChange={handleFormulaChange}
+                    onStyleToggle={toggleStyle}
+                    onFormulaBarFocus={handleFormulaBarFocus}
+                    onNewSheet={handleNewSheet}
+                    onPrint={handlePrint}
+                    onDownloadCSV={handleDownloadCSV}
+                />
+            </ClientOnly>
+        </div>
+
+       <div ref={parentRef} className="flex-1 overflow-auto border relative">
         <div
           style={{
             height: `${rowVirtualizer.getTotalSize()}px`,
@@ -785,5 +829,3 @@ export function Spreadsheet() {
     </div>
   );
 }
-
-    
