@@ -10,7 +10,7 @@ import { useApp } from "@/context/app-context";
 import { ClientOnly } from "@/components/client-only";
 import { useAuth } from "@/context/auth-context";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { SidebarProvider, Sidebar } from "@/components/ui/sidebar";
 
@@ -19,7 +19,7 @@ export default function DashboardPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
   const [headers, setHeaders] = useState<string[]>([]);
-  const [firstRow, setFirstRow] = useState<Record<string, string>>({});
+  const [firstRowData, setFirstRowData] = useState<Record<string, string>>({});
 
 
   useEffect(() => {
@@ -32,24 +32,39 @@ export default function DashboardPage() {
       if (sheetData) {
           const headerKeys: Record<number, string> = {};
           const newFirstRow: Record<string, string> = {};
-          let maxCol = 0;
-          
+          let maxCol = -1;
+
+          // Find all headers in the first row (row 0)
           Object.keys(sheetData).forEach(key => {
               const [row, col] = key.split(':').map(Number);
               if (row === 0) {
-                  headerKeys[col] = `{{${sheetData[key].value}}}`;
-                  maxCol = Math.max(maxCol, col);
+                  const headerValue = sheetData[key]?.value;
+                  if (headerValue) {
+                      headerKeys[col] = `{{${headerValue}}}`;
+                      maxCol = Math.max(maxCol, col);
+                  }
               }
           });
-
-          for(let i = 0; i <= maxCol; i++) {
-              const header = headerKeys[i] || `{{Column${i+1}}}`;
-              const cellValue = sheetData[`1:${i}`]?.value || '';
-              newFirstRow[header] = cellValue;
+          
+          const headerArray = [];
+          for (let i = 0; i <= maxCol; i++) {
+              if (headerKeys[i]) {
+                headerArray.push(headerKeys[i]);
+              }
           }
+          setHeaders(headerArray);
 
-          setHeaders(Object.values(headerKeys));
-          setFirstRow(newFirstRow);
+          // Find data for the first data row (row 1)
+          if (maxCol > -1) {
+            for(let i = 0; i <= maxCol; i++) {
+                const header = headerKeys[i];
+                if(header){
+                  const cellValue = sheetData[`1:${i}`]?.value || '';
+                  newFirstRow[header] = cellValue;
+                }
+            }
+          }
+          setFirstRowData(newFirstRow);
       }
   }, [sheetData]);
 
@@ -80,7 +95,7 @@ export default function DashboardPage() {
           open={activeView === 'email'} 
           onOpenChange={(open) => !open && setActiveView(null)}
           placeholders={headers}
-          firstRowData={firstRow}
+          firstRowData={firstRowData}
         />
         <Scheduler
           open={activeView === 'scheduler'}

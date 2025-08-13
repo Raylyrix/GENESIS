@@ -27,6 +27,78 @@ import { ScrollArea } from './ui/scroll-area';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 
 
+function ConnectAccountDialog({children}: {children: React.ReactNode}) {
+    return (
+        <Dialog>
+            <DialogTrigger asChild>
+                {children}
+            </DialogTrigger>
+             <DialogContent>
+                <DialogHeader>
+                <DialogTitle>Connect Gmail Account</DialogTitle>
+                <DialogDescription>
+                    To send emails through Gmail, you need to create an App Password.
+                </DialogDescription>
+                </DialogHeader>
+                <Alert>
+                <Info className="h-4 w-4" />
+                <AlertTitle>What is an App Password?</AlertTitle>
+                <AlertDescription>
+                    An App Password is a 16-digit passcode that gives a less secure app or device permission to access your Google Account. It can only be used with accounts that have 2-Step Verification turned on.
+                </AlertDescription>
+                </Alert>
+                <div className="space-y-2">
+                <Label htmlFor="app-password">Gmail App Password</Label>
+                <Input id="app-password" type="password" placeholder="xxxx xxxx xxxx xxxx" />
+                </div>
+                <DialogFooter>
+                <Button>Connect Account</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    )
+}
+
+function GenerateEmailDialog({ onGenerate }: { onGenerate: (prompt: string) => Promise<void>}) {
+    const [generatePrompt, setGeneratePrompt] = useState("");
+    const [isGenerating, setIsGenerating] = useState(false);
+
+    const handleGenerateClick = async () => {
+        setIsGenerating(true);
+        await onGenerate(generatePrompt);
+        setIsGenerating(false);
+        setGeneratePrompt("");
+        // Here we assume the parent dialog will be closed by the onGenerate function if needed
+    }
+
+    return (
+        <Dialog>
+            <DialogTrigger asChild>
+                <Button variant="outline"><Wand2 className="h-4 w-4 mr-2" />AI Generate</Button>
+            </DialogTrigger>
+            <DialogContent>
+                 <DialogHeader>
+                    <DialogTitle>Generate Email with Genesis AI</DialogTitle>
+                    <DialogDescription>Describe the email you want to write, and Genesis will draft it for you.</DialogDescription>
+                </DialogHeader>
+                 <Textarea 
+                    placeholder="e.g., Write a follow-up email to a potential client I met at the conference yesterday."
+                    value={generatePrompt}
+                    onChange={e => setGeneratePrompt(e.target.value)}
+                    rows={4}
+                 />
+                 <DialogFooter>
+                    <Button onClick={handleGenerateClick} disabled={isGenerating || !generatePrompt}>
+                        {isGenerating && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                        Generate
+                    </Button>
+                 </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+
 export function EmailComposer({ 
     open, 
     onOpenChange,
@@ -41,7 +113,7 @@ export function EmailComposer({
   const { toast } = useToast();
   const [subject, setSubject] = useState("");
   const [to, setTo] = useState("");
-  const [message, setMessage] = useState("Hi {{FirstName}},\\n\\nI'm reaching out from Cognito Canvas...");
+  const [message, setMessage] = useState("Hi {{FirstName}},\n\nI'm reaching out from Cognito Canvas...");
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [isScheduling, setIsScheduling] = useState(false);
   const [isBatching, setIsBatching] = useState(false);
@@ -51,7 +123,6 @@ export function EmailComposer({
   const { sheetData } = useApp();
   const [isGenerating, setIsGenerating] = useState(false);
   const [isEnhancing, setIsEnhancing] = useState(false);
-  const [generatePrompt, setGeneratePrompt] = useState("");
 
 
   const handleSendEmail = () => {
@@ -59,7 +130,7 @@ export function EmailComposer({
     if (isScheduling && scheduledDate) {
         description = `Your email is scheduled to be sent on ${format(scheduledDate, "PPP 'at' p")}.`;
     } else if (isBatching) {
-        description = `Your batch emails are being sent with a ${delay}s delay between each.`
+        description = `Your batch emails are being sent for ${Object.keys(sheetData || {}).length -1} contacts with a ${delay}s delay between each.`
     }
     toast({
       title: "Email Sent (Mock)",
@@ -87,22 +158,22 @@ export function EmailComposer({
 
   const previewMessage = useMemo(() => {
     return Object.entries(firstRowData).reduce((acc, [placeholder, value]) => {
-        return acc.replace(new RegExp(placeholder, 'g'), value);
+        return acc.replace(new RegExp(placeholder.replace(/\{/g, '\\{').replace(/\}/g, '\\}'), 'g'), value || "");
     }, message);
   }, [message, firstRowData]);
 
   const previewSubject = useMemo(() => {
     return Object.entries(firstRowData).reduce((acc, [placeholder, value]) => {
-        return acc.replace(new RegExp(placeholder, 'g'), value);
+        return acc.replace(new RegExp(placeholder.replace(/\{/g, '\\{').replace(/\}/g, '\\}'), 'g'), value || "");
     }, subject);
   }, [subject, firstRowData]);
   
-  const handleGenerate = async () => {
-      if (!generatePrompt) return;
+  const handleGenerate = async (prompt: string) => {
+      if (!prompt) return;
       setIsGenerating(true);
       try {
           const res = await generateEmail({ 
-              prompt: generatePrompt, 
+              prompt: prompt, 
               spreadsheetContext: JSON.stringify(firstRowData) 
           });
           setSubject(res.subject);
@@ -112,8 +183,6 @@ export function EmailComposer({
           toast({ variant: 'destructive', title: 'Generation Failed', description: 'The AI could not generate an email.' });
       } finally {
           setIsGenerating(false);
-          setGeneratePrompt("");
-          // Close dialog if we find a way to do that from here
       }
   }
 
@@ -167,34 +236,9 @@ export function EmailComposer({
                     <SelectContent>
                         <SelectItem value="account1">You (user@cognito.app)</SelectItem>
                         <SelectItem value="account2">Support (support@cognito.app)</SelectItem>
-                        <Dialog>
-                            <DialogTrigger asChild>
-                                <Button variant="ghost" className="w-full justify-start pl-2 text-primary">Connect new account...</Button>
-                            </DialogTrigger>
-                             <DialogContent>
-                                <DialogHeader>
-                                <DialogTitle>Connect Gmail Account</DialogTitle>
-                                <DialogDescription>
-                                    To send emails through Gmail, you need to create an App Password.
-                                </DialogDescription>
-                                </DialogHeader>
-                                <Alert>
-                                <Info className="h-4 w-4" />
-                                <AlertTitle>What is an App Password?</AlertTitle>
-                                <AlertDescription>
-                                    An App Password is a 16-digit passcode that gives a less secure app or device permission to access your Google Account. It can only be used with accounts that have 2-Step Verification turned on.
-                                </AlertDescription>
-                                </Alert>
-                                <div className="space-y-2">
-                                <Label htmlFor="app-password">Gmail App Password</Label>
-                                <Input id="app-password" type="password" placeholder="xxxx xxxx xxxx xxxx" />
-                                </div>
-                                <DialogFooter>
-                                <Button>Connect Account</Button>
-                                </DialogFooter>
-                            </DialogContent>
-                        </Dialog>
-
+                        <ConnectAccountDialog>
+                            <Button variant="ghost" className="w-full justify-start pl-2 text-primary">Connect new account...</Button>
+                        </ConnectAccountDialog>
                     </SelectContent>
                 </Select>
               </div>
@@ -228,29 +272,7 @@ export function EmailComposer({
             <CardFooter className="flex justify-between p-4 border-t border-white/10">
                 <div className="flex items-center gap-2">
                     <Button variant="outline"><Paperclip className="h-4 w-4 mr-2" />Attach File</Button>
-                    <Dialog>
-                        <DialogTrigger asChild>
-                            <Button variant="outline"><Wand2 className="h-4 w-4 mr-2" />AI Generate</Button>
-                        </DialogTrigger>
-                        <DialogContent>
-                             <DialogHeader>
-                                <DialogTitle>Generate Email with Genesis AI</DialogTitle>
-                                <DialogDescription>Describe the email you want to write, and Genesis will draft it for you.</DialogDescription>
-                            </DialogHeader>
-                             <Textarea 
-                                placeholder="e.g., Write a follow-up email to a potential client I met at the conference yesterday."
-                                value={generatePrompt}
-                                onChange={e => setGeneratePrompt(e.target.value)}
-                                rows={4}
-                             />
-                             <DialogFooter>
-                                <Button onClick={handleGenerate} disabled={isGenerating}>
-                                    {isGenerating && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
-                                    Generate
-                                </Button>
-                             </DialogFooter>
-                        </DialogContent>
-                    </Dialog>
+                    <GenerateEmailDialog onGenerate={handleGenerate} />
                 </div>
                 <Button onClick={handleSendEmail} size="lg" className="bg-primary hover:bg-primary/90">
                     <Send className="h-4 w-4 mr-2" />
@@ -340,7 +362,3 @@ export function EmailComposer({
     </Dialog>
   );
 }
-
-    
-
-    
