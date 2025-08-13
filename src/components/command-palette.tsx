@@ -63,7 +63,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean, onOpenCh
         <DialogHeader className="p-4 border-b">
           <DialogTitle className="flex items-center gap-2">
             <Sparkles className="text-primary w-5 h-5" />
-            AI Command Engine
+            Genesis
           </DialogTitle>
         </DialogHeader>
         <div className="p-4">

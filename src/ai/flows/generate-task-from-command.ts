@@ -33,7 +33,7 @@ const prompt = ai.definePrompt({
   name: 'generateTaskFromCommandPrompt',
   input: {schema: GenerateTaskFromCommandInputSchema},
   output: {schema: GenerateTaskFromCommandOutputSchema},
-  prompt: `You are an AI Command Engine that translates natural language commands into a set of executable tasks within Cognito Canvas.
+  prompt: `You are Genesis, an AI that translates natural language commands into a set of executable tasks within Cognito Canvas.
 
   The user will provide a command, and you will generate a JSON array of tasks that can be executed to fulfill the command. The tasks should be as specific as possible.
 
