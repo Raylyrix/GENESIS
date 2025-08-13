@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { 
     Bold, Italic, Underline, DollarSign, Percent, MoreVertical, Link as LinkIcon, 
     BarChart, Strikethrough, PaintBucket, Minus, Plus, Printer, Undo, Redo, 
@@ -49,6 +49,10 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Separator } from './ui/separator';
 import { suggestSpreadsheetFormulas } from '@/ai/flows/suggest-spreadsheet-formulas';
+import { useAuth } from '@/context/auth-context';
+import { db } from '@/lib/firebase';
+import { doc, setDoc, onSnapshot, getDoc } from "firebase/firestore";
+import { debounce } from 'lodash';
 
 const COLS = 26; // A-Z
 const ROWS = 100;
@@ -61,23 +65,27 @@ type CellData = {
   isStrikethrough?: boolean;
 };
 
-const initialData = Array.from({ length: ROWS }, () =>
-  Array.from({ length: COLS }, (): CellData => ({ value: '' }))
-);
+const createInitialData = (): CellData[][] => {
+    const initialData = Array.from({ length: ROWS }, () =>
+        Array.from({ length: COLS }, (): CellData => ({ value: '' }))
+    );
 
-// Sample Data
-initialData[0][0] = { value: "Type '=AI(\"your prompt\")' to generate a formula." };
-initialData[1][0] = { value: 'Innovate Inc.' };
-initialData[1][1] = { value: 'Jane Doe' };
-initialData[1][2] = { value: 'jane.doe@innovate.com' };
-initialData[1][3] = { value: 'Lead' };
-initialData[1][4] = { value: '50000' };
+    initialData[0][0] = { value: "Type '=AI(\"your prompt\")' to generate a formula." };
+    initialData[1][0] = { value: 'Innovate Inc.' };
+    initialData[1][1] = { value: 'Jane Doe' };
+    initialData[1][2] = { value: 'jane.doe@innovate.com' };
+    initialData[1][3] = { value: 'Lead' };
+    initialData[1][4] = { value: '50000' };
 
-initialData[2][0] = { value: 'Future Systems' };
-initialData[2][1] = { value: 'John Smith' };
-initialData[2][2] = { value: 'john.smith@futuresys.co' };
-initialData[2][3] = { value: 'Negotiation' };
-initialData[2][4] = { value: '120000' };
+    initialData[2][0] = { value: 'Future Systems' };
+    initialData[2][1] = { value: 'John Smith' };
+    initialData[2][2] = { value: 'john.smith@futuresys.co' };
+    initialData[2][3] = { value: 'Negotiation' };
+    initialData[2][4] = { value: '120000' };
+
+    return initialData;
+};
+
 
 function ShareDialog() {
   const { toast } = useToast();
@@ -440,11 +448,57 @@ function SpreadsheetToolbar({ selectedCell, data, formula, onFormulaChange, onSt
 const getColumnName = (index: number) => String.fromCharCode(65 + index);
 
 export function Spreadsheet() {
-  const [data, setData] = useState<CellData[][]>(initialData);
+  const [data, setData] = useState<CellData[][]>(() => createInitialData());
   const [selectedCell, setSelectedCell] = useState<{ row: number; col: number } | null>({row: 0, col: 0});
   const [editingCell, setEditingCell] = useState<{ row: number; col: number } | null>(null);
   const [formula, setFormula] = useState('');
   const { toast } = useToast();
+  const { user } = useAuth();
+  const sheetId = "defaultSheet"; // For now, we use one default sheet per user
+
+  const debouncedSave = useCallback(
+    debounce((newData) => {
+      if (user) {
+        const sheetRef = doc(db, "users", user.uid, "sheets", sheetId);
+        setDoc(sheetRef, { cells: JSON.stringify(newData) });
+      }
+    }, 1000),
+    [user, sheetId]
+  );
+
+  useEffect(() => {
+    if (!user) return;
+
+    const sheetRef = doc(db, "users", user.uid, "sheets", sheetId);
+
+    const unsubscribe = onSnapshot(sheetRef, (doc) => {
+        if (doc.exists()) {
+            const docData = doc.data();
+            try {
+                const parsedData = JSON.parse(docData.cells);
+                setData(parsedData);
+            } catch(e) {
+                console.error("Error parsing sheet data from Firestore:", e);
+                 // If parsing fails, initialize with fresh data and save it.
+                const initialData = createInitialData();
+                setData(initialData);
+                setDoc(sheetRef, { cells: JSON.stringify(initialData) });
+            }
+        } else {
+            // Document doesn't exist, create it with initial data
+            const initialData = createInitialData();
+            setData(initialData);
+            setDoc(sheetRef, { cells: JSON.stringify(initialData) });
+        }
+    });
+
+    return () => unsubscribe();
+  }, [user, sheetId]);
+
+  const updateData = (newData: CellData[][]) => {
+    setData(newData);
+    debouncedSave(newData);
+  };
 
   useMemo(() => {
     if (selectedCell) {
@@ -475,7 +529,7 @@ export function Spreadsheet() {
         cell.value = value;
     }
 
-    setData(newData);
+    updateData(newData);
   };
 
   const handleSelectCell = (row: number, col: number) => {
@@ -519,7 +573,7 @@ export function Spreadsheet() {
     const { row, col } = selectedCell;
     const newData = data.map(r => r.map(c => ({...c})));
     newData[row][col][style] = !newData[row][col][style];
-    setData(newData);
+    updateData(newData);
   };
   
   const handleFormulaBarFocus = () => {
@@ -595,15 +649,19 @@ export function Spreadsheet() {
                         <Input
                           autoFocus
                           value={cell.value}
-                          onChange={(e) => handleCellChange(rowIndex, colIndex, e.target.value)}
-                          onBlur={() => {
+                          onChange={(e) => {
+                            const newData = [...data];
+                            newData[rowIndex][colIndex] = { ...newData[rowIndex][colIndex], value: e.target.value };
+                            setData(newData);
+                          }}
+                          onBlur={(e) => {
                             setEditingCell(null);
-                            handleFormulaCommit();
+                            handleCellChange(rowIndex, colIndex, e.target.value);
                           }}
                           onKeyDown={(e) => { 
                             if(e.key === 'Enter') {
                                 setEditingCell(null);
-                                handleFormulaCommit();
+                                handleCellChange(rowIndex, colIndex, e.target.value);
                             }
                           }}
                           className={cn("w-full h-full p-2 border-0 ring-0 focus-visible:ring-0 bg-transparent", getCellClassName(cell))}
@@ -644,3 +702,5 @@ export function Spreadsheet() {
     </div>
   );
 }
+
+    
