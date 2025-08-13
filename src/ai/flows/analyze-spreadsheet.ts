@@ -12,7 +12,7 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
-export const AnalyzeSpreadsheetInputSchema = z.object({
+const AnalyzeSpreadsheetInputSchema = z.object({
   sheetData: z
     .string()
     .describe(
@@ -23,7 +23,7 @@ export type AnalyzeSpreadsheetInput = z.infer<
   typeof AnalyzeSpreadsheetInputSchema
 >;
 
-export const AnalyzeSpreadsheetOutputSchema = z.object({
+const AnalyzeSpreadsheetOutputSchema = z.object({
   overview: z
     .string()
     .describe('A brief, insightful overview of the spreadsheet content.'),
@@ -40,14 +40,18 @@ export type AnalyzeSpreadsheetOutput = z.infer<
 export async function analyzeSpreadsheet(
   input: AnalyzeSpreadsheetInput
 ): Promise<AnalyzeSpreadsheetOutput> {
-  return analyzeSpreadsheetFlow(input);
-}
-
-const prompt = ai.definePrompt({
-  name: 'analyzeSpreadsheetPrompt',
-  input: {schema: AnalyzeSpreadsheetInputSchema},
-  output: {schema: AnalyzeSpreadsheetOutputSchema},
-  prompt: `You are Genesis, an AI assistant integrated into a spreadsheet application.
+  const analyzeSpreadsheetFlow = ai.defineFlow(
+    {
+      name: 'analyzeSpreadsheetFlow',
+      inputSchema: AnalyzeSpreadsheetInputSchema,
+      outputSchema: AnalyzeSpreadsheetOutputSchema,
+    },
+    async input => {
+      const prompt = ai.definePrompt({
+        name: 'analyzeSpreadsheetPrompt',
+        input: {schema: AnalyzeSpreadsheetInputSchema},
+        output: {schema: AnalyzeSpreadsheetOutputSchema},
+        prompt: `You are Genesis, an AI assistant integrated into a spreadsheet application.
 
 Your task is to analyze the provided spreadsheet data and generate a helpful starting message for the user.
 
@@ -59,16 +63,12 @@ Here is the spreadsheet data, in JSON format:
 {{{sheetData}}}
 
 Please provide your analysis.`,
-});
+      });
 
-const analyzeSpreadsheetFlow = ai.defineFlow(
-  {
-    name: 'analyzeSpreadsheetFlow',
-    inputSchema: AnalyzeSpreadsheetInputSchema,
-    outputSchema: AnalyzeSpreadsheetOutputSchema,
-  },
-  async input => {
-    const {output} = await prompt(input);
-    return output!;
-  }
-);
+      const {output} = await prompt(input);
+      return output!;
+    }
+  );
+
+  return analyzeSpreadsheetFlow(input);
+}
