@@ -12,13 +12,13 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
-export const GenerateEmailInputSchema = z.object({
+const GenerateEmailInputSchema = z.object({
   prompt: z.string().describe('The user\'s instruction for the email to be generated. For example: "Write an email to my professor to let them know I will be absent."'),
   spreadsheetContext: z.string().optional().describe('Optional: A JSON string of the first few rows of spreadsheet data to provide context for placeholders like {{FirstName}} or {{CompanyName}}.'),
 });
 export type GenerateEmailInput = z.infer<typeof GenerateEmailInputSchema>;
 
-export const GenerateEmailOutputSchema = z.object({
+const GenerateEmailOutputSchema = z.object({
   subject: z.string().describe('The generated subject line for the email.'),
   body: z.string().describe('The generated body content for the email.'),
 });
