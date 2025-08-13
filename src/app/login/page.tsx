@@ -6,7 +6,8 @@ import { useRouter } from 'next/navigation';
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
-  signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   GoogleAuthProvider,
 } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
@@ -34,6 +35,26 @@ export default function LoginPage() {
     }
   }, [user, loading, router]);
   
+  useEffect(() => {
+    const handleRedirectResult = async () => {
+        setIsGoogleLoading(true);
+        try {
+            await getRedirectResult(auth);
+            // The onAuthStateChanged listener in AuthProvider will handle the redirect.
+        } catch (error: any) {
+            toast({
+                variant: 'destructive',
+                title: 'Google Sign-In Failed',
+                description: `There was an error during the Google sign-in process: ${error.message}`,
+            });
+        } finally {
+            setIsGoogleLoading(false);
+        }
+    };
+    handleRedirectResult();
+  }, [toast]);
+
+
   const handleAuthAction = async (action: 'login' | 'signup') => {
     setIsLoading(true);
     try {
@@ -42,6 +63,10 @@ export default function LoginPage() {
       } else {
         await createUserWithEmailAndPassword(auth, email, password);
       }
+        toast({
+            title: action === 'login' ? 'Login Successful' : 'Sign Up Successful',
+            description: `Welcome! You are now being redirected.`,
+        });
       // The onAuthStateChanged listener in AuthProvider will handle the redirect.
     } catch (error: any) {
       toast({
@@ -56,26 +81,8 @@ export default function LoginPage() {
 
   const handleGoogleSignIn = async () => {
     setIsGoogleLoading(true);
-    try {
-        await signInWithPopup(auth, new GoogleAuthProvider());
-        // The onAuthStateChanged listener will handle routing
-    } catch (error: any) {
-        if (error.code === 'auth/popup-closed-by-user') {
-            toast({
-                variant: "default",
-                title: "Google Sign-In Cancelled",
-                description: "You closed the Google Sign-In window before completing the process.",
-            });
-        } else {
-            toast({
-                variant: "destructive",
-                title: "Google Sign-In Failed",
-                description: error.message,
-            });
-        }
-    } finally {
-        setIsGoogleLoading(false);
-    }
+    // Use signInWithRedirect for a more robust flow that avoids popup issues.
+    await signInWithRedirect(auth, new GoogleAuthProvider());
   };
   
   if (loading || user) {
@@ -103,7 +110,7 @@ export default function LoginPage() {
             <Card>
               <CardHeader>
                 <CardTitle>Welcome Back</CardTitle>
-                <CardDescription>Sign in to access your workspace.</CardDescription>
+                <CardDescription>Sign in to access your workspace. If Google Sign-In doesn't redirect, open it in a new tab.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-2">
@@ -131,7 +138,7 @@ export default function LoginPage() {
             <Card>
               <CardHeader>
                 <CardTitle>Create an Account</CardTitle>
-                <CardDescription>Get started with your new command-based workspace.</CardDescription>
+                <CardDescription>Get started with your new command-based workspace. If Google Sign-In doesn't redirect, open it in a new tab.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-2">
@@ -160,5 +167,3 @@ export default function LoginPage() {
     </div>
   );
 }
-
-  
