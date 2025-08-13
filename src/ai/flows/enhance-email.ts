@@ -12,13 +12,13 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
-export const EnhanceEmailInputSchema = z.object({
+const EnhanceEmailInputSchema = z.object({
   subject: z.string().describe('The current subject of the email draft.'),
   body: z.string().describe('The current body of the email draft.'),
 });
 export type EnhanceEmailInput = z.infer<typeof EnhanceEmailInputSchema>;
 
-export const EnhanceEmailOutputSchema = z.object({
+const EnhanceEmailOutputSchema = z.object({
   enhancedSubject: z.string().describe('The AI-enhanced subject line.'),
   enhancedBody: z.string().describe('The AI-enhanced email body.'),
 });
