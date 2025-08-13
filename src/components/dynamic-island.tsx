@@ -33,13 +33,13 @@ export function DynamicIsland() {
 
   return (
     <div 
-      className="fixed top-0 left-0 right-0 h-24 z-50"
+      className="fixed top-0 left-0 right-0 h-24 z-50 flex justify-center"
       onMouseEnter={() => setIsHovering(true)}
       onMouseLeave={() => setIsHovering(false)}
     >
       <div 
         className={cn(
-            "absolute top-4 left-1/2 -translate-x-1/2 flex items-center justify-center bg-black text-white rounded-full shadow-2xl transition-all duration-500 ease-in-out",
+            "absolute top-4 flex items-center justify-center rounded-full shadow-2xl transition-all duration-500 ease-in-out backdrop-blur-xl bg-black/50 text-white",
             islandWidth,
             islandHeight,
             isExpanded ? 'gap-2 px-4' : 'gap-0 px-2',
@@ -51,7 +51,7 @@ export function DynamicIsland() {
              <div className="flex -space-x-2 overflow-hidden">
                 {navItems.map((item) => (
                     <div key={item.id} className="inline-block h-8 w-8 rounded-full ring-2 ring-black">
-                        <item.icon className="h-full w-full p-1.5 text-white bg-gray-700 rounded-full" />
+                        <item.icon className="h-full w-full p-1.5 text-white bg-gray-700/50 rounded-full" />
                     </div>
                 ))}
             </div>
@@ -62,7 +62,7 @@ export function DynamicIsland() {
                     key={item.id}
                     variant="ghost" 
                     size="icon" 
-                    className="text-white hover:bg-gray-700 hover:text-white rounded-full"
+                    className="text-white hover:bg-gray-700/50 hover:text-white rounded-full"
                     onClick={(e) => {
                         e.stopPropagation();
                         toggleView(item.id);
