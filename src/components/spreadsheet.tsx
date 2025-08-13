@@ -65,7 +65,7 @@ const initialData = Array.from({ length: ROWS }, () =>
 );
 
 // Sample Data
-initialData[0][0] = { value: "Type '=AI' to insert a Gemini prompt in any cell" };
+initialData[0][0] = { value: "Type '=AI(\"your prompt\")' to generate a formula." };
 initialData[1][0] = { value: 'Innovate Inc.' };
 initialData[1][1] = { value: 'Jane Doe' };
 initialData[1][2] = { value: 'jane.doe@innovate.com' };

@@ -5,16 +5,14 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardFooter,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { Send, Mail, Code, User, Building, Paperclip, Minimize, Maximize, Clock, Users, Wand2, ChevronDown, Sheet, Sparkles } from 'lucide-react';
+import { Send, Mail, Paperclip, Minimize, Maximize, Clock, Users, Wand2, Sheet, Sparkles } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from '@/lib/utils';
 import { Switch } from '@/components/ui/switch';
@@ -36,6 +34,7 @@ const firstRowData = {
 export function EmailComposer({ open, onOpenChange }: { open: boolean, onOpenChange: (open: boolean) => void }) {
   const { toast } = useToast();
   const [subject, setSubject] = useState("");
+  const [to, setTo] = useState("");
   const [message, setMessage] = useState("Hi {{FirstName}},\n\nI'm reaching out from Cognito Canvas...");
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [isScheduling, setIsScheduling] = useState(false);
@@ -57,6 +56,11 @@ export function EmailComposer({ open, onOpenChange }: { open: boolean, onOpenCha
       description: description,
     });
     onOpenChange(false);
+  };
+  
+  const handleLoadFromSheet = () => {
+    setTo(firstRowData['{{Email}}']);
+    toast({ title: "Contacts Loaded", description: "Contact from the first row of the spreadsheet has been loaded."});
   };
 
   const insertPlaceholder = (placeholder: string) => {
@@ -116,8 +120,8 @@ export function EmailComposer({ open, onOpenChange }: { open: boolean, onOpenCha
                <div className="grid grid-cols-[80px_1fr] items-center gap-2">
                 <Label htmlFor="to" className="text-right text-muted-foreground">To</Label>
                 <div className="flex items-center gap-2">
-                    <Input id="to" placeholder="recipient@example.com" className="flex-1" />
-                    <Button variant="secondary" onClick={() => toast({ title: "Contacts Loaded (Mock)", description: "Contacts from spreadsheet loaded into 'To' field."})}>
+                    <Input id="to" placeholder="recipient@example.com" className="flex-1" value={to} onChange={(e) => setTo(e.target.value)} />
+                    <Button variant="secondary" onClick={handleLoadFromSheet}>
                         <Sheet className="w-4 h-4 mr-2" />
                         From Sheet
                     </Button>
@@ -152,8 +156,8 @@ export function EmailComposer({ open, onOpenChange }: { open: boolean, onOpenCha
           <div className="lg:col-span-2 space-y-4 p-4 lg:border-l border-white/10 overflow-y-auto">
             <Card className="bg-card/30">
               <CardHeader>
-                <CardTitle className="text-base flex items-center gap-2"><Sparkles className="text-primary"/>Live Preview</CardTitle>
-                <CardDescription>Previewing with data from Sheet1: Row 1</CardDescription>
+                <DialogTitle className="text-base flex items-center gap-2"><Sparkles className="text-primary"/>Live Preview</DialogTitle>
+                <DialogDescription>Previewing with data from Sheet1: Row 1</DialogDescription>
               </CardHeader>
               <CardContent className="text-sm space-y-2">
                  <p className="font-semibold text-foreground">{previewSubject}</p>
@@ -162,7 +166,7 @@ export function EmailComposer({ open, onOpenChange }: { open: boolean, onOpenCha
             </Card>
             <Card className="bg-card/30">
               <CardHeader>
-                <CardTitle className="text-base">Placeholders</CardTitle>
+                <DialogTitle className="text-base">Placeholders</DialogTitle>
               </CardHeader>
               <CardContent className="grid grid-cols-2 gap-2">
                 {Object.keys(firstRowData).map(key => (
@@ -172,7 +176,7 @@ export function EmailComposer({ open, onOpenChange }: { open: boolean, onOpenCha
             </Card>
              <Card className="bg-card/30">
                 <CardHeader>
-                    <CardTitle className="text-base">Sending Options</CardTitle>
+                    <DialogTitle className="text-base">Sending Options</DialogTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <div className="flex items-center justify-between">

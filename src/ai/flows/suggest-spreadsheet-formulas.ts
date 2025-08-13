@@ -1,3 +1,4 @@
+
 'use server';
 
 /**
@@ -12,7 +13,7 @@ import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const SuggestSpreadsheetFormulasInputSchema = z.object({
-  description: z.string().describe('A description of what the user is trying to accomplish with their data (e.g., \"calculate the average order value for the last month\").'),
+  description: z.string().describe('A description of what the user is trying to accomplish with their data (e.g., "calculate the average order value for the last month").'),
 });
 export type SuggestSpreadsheetFormulasInput = z.infer<typeof SuggestSpreadsheetFormulasInputSchema>;
 
@@ -30,7 +31,7 @@ const prompt = ai.definePrompt({
   name: 'suggestSpreadsheetFormulasPrompt',
   input: {schema: SuggestSpreadsheetFormulasInputSchema},
   output: {schema: SuggestSpreadsheetFormulasOutputSchema},
-  prompt: `You are an expert spreadsheet formula generator. You are given a description of what the user is trying to accomplish with their data, and you generate a spreadsheet formula or script that accomplishes the user\'s goal. You also provide a brief explanation of how the suggested formula or script works.
+  prompt: `You are an expert spreadsheet formula generator. You are given a description of what the user is trying to accomplish with their data, and you generate a spreadsheet formula or script that accomplishes the user's goal. You also provide a brief explanation of how the suggested formula or script works.
 
 Description: {{{description}}}
 
