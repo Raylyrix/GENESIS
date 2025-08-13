@@ -31,28 +31,35 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!loading && user) {
-      router.replace('/app');
+      router.replace('/');
     }
   }, [user, loading, router]);
 
   useEffect(() => {
     const handleRedirectResult = async () => {
-      setIsGoogleLoading(true);
-      try {
-        await getRedirectResult(auth);
-        // The onAuthStateChanged listener in AuthProvider will handle the redirect to /app
-      } catch (error: any) {
-        toast({
-          variant: 'destructive',
-          title: 'Google Sign-In Failed',
-          description: error.message,
-        });
-      } finally {
-        setIsGoogleLoading(false);
+      // Set loading state only if there's a potential redirect to process
+      const isRedirecting = sessionStorage.getItem('googleRedirect') === 'true';
+      if(isRedirecting) {
+        setIsGoogleLoading(true);
+        sessionStorage.removeItem('googleRedirect');
+        try {
+          const result = await getRedirectResult(auth);
+          if (result) {
+            // The onAuthStateChanged listener in AuthProvider will handle the redirect to /app
+          }
+        } catch (error: any) {
+          toast({
+            variant: 'destructive',
+            title: 'Google Sign-In Failed',
+            description: error.message,
+          });
+        } finally {
+          setIsGoogleLoading(false);
+        }
       }
     };
     handleRedirectResult();
-  }, [toast]);
+  }, [toast, router]);
 
 
   const handleAuthAction = async (action: 'login' | 'signup') => {
@@ -63,7 +70,7 @@ export default function LoginPage() {
       } else {
         await createUserWithEmailAndPassword(auth, email, password);
       }
-      // The AuthProvider will handle the redirect.
+      // The onAuthStateChanged listener will handle routing
     } catch (error: any) {
       toast({
         variant: 'destructive',
@@ -77,11 +84,16 @@ export default function LoginPage() {
 
   const handleGoogleSignIn = async () => {
     setIsGoogleLoading(true);
+    sessionStorage.setItem('googleRedirect', 'true');
     const provider = new GoogleAuthProvider();
     await signInWithRedirect(auth, provider);
+    // The browser will redirect to Google's sign-in page
+    // After sign-in, it will redirect back and the useEffect hook will handle the result
   };
-
-  if (loading || user || isGoogleLoading) {
+  
+  // This page should not be accessible if the user is already logged in,
+  // or if we are in the process of a Google redirect.
+  if (loading || user) {
      return (
       <div className="flex h-screen w-screen items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
