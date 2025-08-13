@@ -48,6 +48,7 @@ import { ClientOnly } from './client-only';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Separator } from './ui/separator';
+import { suggestSpreadsheetFormulas } from '@/ai/flows/suggest-spreadsheet-formulas';
 
 const COLS = 26; // A-Z
 const ROWS = 100;
@@ -452,10 +453,28 @@ export function Spreadsheet() {
   }, [selectedCell, data]);
 
 
-  const handleCellChange = (row: number, col: number, value: string) => {
+  const handleCellChange = async (row: number, col: number, value: string) => {
     const newData = data.map(r => r.map(c => ({...c})));
     const cell = newData[row][col]
-    cell.value = value;
+    
+    if (value.startsWith('=AI("') && value.endsWith('")')) {
+        const prompt = value.substring(5, value.length - 2);
+        try {
+            const result = await suggestSpreadsheetFormulas({ description: prompt });
+            cell.value = result.formula;
+        } catch (error) {
+            console.error("AI formula suggestion failed:", error);
+            toast({
+                variant: "destructive",
+                title: "Error",
+                description: "Failed to generate formula. Please try again.",
+            });
+            cell.value = value;
+        }
+    } else {
+        cell.value = value;
+    }
+
     setData(newData);
   };
 
@@ -473,9 +492,16 @@ export function Spreadsheet() {
   };
 
   const handleFormulaChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFormula(e.target.value);
+    const newFormula = e.target.value;
+    setFormula(newFormula);
     if (selectedCell) {
-      handleCellChange(selectedCell.row, selectedCell.col, e.target.value);
+      // Defer the actual data update until blur or Enter
+    }
+  };
+
+  const handleFormulaCommit = () => {
+    if (selectedCell) {
+        handleCellChange(selectedCell.row, selectedCell.col, formula);
     }
   };
 
@@ -570,8 +596,16 @@ export function Spreadsheet() {
                           autoFocus
                           value={cell.value}
                           onChange={(e) => handleCellChange(rowIndex, colIndex, e.target.value)}
-                          onBlur={() => setEditingCell(null)}
-                          onKeyDown={(e) => { if(e.key === 'Enter') setEditingCell(null)}}
+                          onBlur={() => {
+                            setEditingCell(null);
+                            handleFormulaCommit();
+                          }}
+                          onKeyDown={(e) => { 
+                            if(e.key === 'Enter') {
+                                setEditingCell(null);
+                                handleFormulaCommit();
+                            }
+                          }}
                           className={cn("w-full h-full p-2 border-0 ring-0 focus-visible:ring-0 bg-transparent", getCellClassName(cell))}
                         />
                       ) : (
