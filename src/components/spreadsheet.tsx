@@ -9,7 +9,7 @@ import {
     ChevronDown, ChevronUp, ChevronsUpDown, AlignLeft, AlignCenter, AlignRight,
     WrapText, AlignVerticalJustifyStart, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd,
     ArrowUp, ArrowDown, Merge, Filter, Palette, MinusSquare, PanelBottom, PlusSquare,
-    Users, Shield, Link2, Copy
+    Users, Shield, Link2, Copy, Rocket
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -27,10 +27,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubTrigger,
+  DropdownMenuSubContent
 } from "@/components/ui/dropdown-menu";
 import { 
     Menubar, MenubarContent, MenubarItem, MenubarMenu, 
-    MenubarSeparator, MenubarTrigger 
+    MenubarSeparator, MenubarTrigger, MenubarSub, MenubarSubTrigger, MenubarSubContent
 } from '@/components/ui/menubar';
 import {
     Select,
@@ -175,6 +178,115 @@ function SpreadsheetToolbar({ selectedCell, data, formula, onFormulaChange, onSt
       { icon: Strikethrough, style: 'isStrikethrough', variant: selectedCellStyle?.isStrikethrough },
       { icon: Palette, action: 'Text color' },
   ];
+  
+  const menus = {
+    "File": [
+      { label: "New", items: ["New Spreadsheet", "New Workbook from Template", "Import Data (CSV, XLSX, JSON, API)", "Create from AI Prompt"] },
+      { label: "Open", items: ["Recent Files", "From Cloud (Our Cloud, Google Drive, OneDrive, Dropbox)"] },
+      { label: "Save", items: ["Save", "Save As...", "Save to Cloud"] },
+      { label: "Export", items: ["XLSX", "CSV", "PDF", "JSON"] },
+      { label: "Share", items: ["Invite Collaborators", "Create Public Link", "Secure Link (password-protected)"] },
+      { separator: true },
+      { label: "Version History", items: ["View Previous Versions", "Restore Version"] },
+      { label: "Print", items: ["Print Settings", "Print Preview"] },
+      { separator: true },
+      { label: "Close" }
+    ],
+    "Edit": [
+      { label: "Undo / Redo" },
+      { label: "Cut / Copy / Paste" },
+      { label: "Paste Special", items: ["Values", "Formatting", "Formulas"] },
+      { separator: true },
+      { label: "Find & Replace" },
+      { label: "Fill", items: ["Down", "Right", "Series"] },
+      { label: "Clear", items: ["Contents", "Formatting", "Notes"] },
+      { separator: true },
+      { label: "Data Validation" },
+      { label: "Spell Check" },
+      { label: "Advanced Replace (Regex Mode)" },
+    ],
+    "View": [
+        { label: "Zoom", items: ["50%", "75%", "100%", "150%", "200%"] },
+        { label: "Freeze Rows / Columns" },
+        { label: "Gridlines", items: ["Show", "Hide"] },
+        { label: "Headings", items: ["Show", "Hide"] },
+        { label: "Formula Bar", items: ["Show", "Hide"] },
+        { separator: true },
+        { label: "Split View" },
+        { label: "Dark Mode" },
+        { label: "Full-Screen Mode" },
+    ],
+    "Insert": [
+        { label: "Row", items: ["Above", "Below"] },
+        { label: "Column", items: ["Left", "Right"] },
+        { separator: true },
+        { label: "Chart", items: ["AI-Generated", "Custom"] },
+        { label: "Image", items: ["From File", "From URL", "AI-Generated"] },
+        { label: "Shape" },
+        { label: "Hyperlink" },
+        { label: "Comment" },
+        { label: "Note" },
+        { label: "Button (For Scripts)" },
+        { label: "Timestamp" },
+    ],
+    "Format": [
+        { label: "Number Formatting", items: ["Currency", "Percentage", "Date/Time", "Custom"] },
+        { label: "Font", items: ["Style", "Size", "Color"] },
+        { label: "Cell Fill" },
+        { label: "Borders" },
+        { label: "Conditional Formatting" },
+        { separator: true },
+        { label: "Text Alignment" },
+        { label: "Wrap Text" },
+        { label: "Merge Cells" },
+    ],
+    "Data": [
+        { label: "Sort", items: ["Ascending", "Descending"] },
+        { label: "Filter" },
+        { label: "Advanced Filter", items: ["Multi-Column", "AI-Based"] },
+        { separator: true },
+        { label: "Data Cleaning", items: ["Duplicates", "Invalid Values"] },
+        { label: "Link Data from Another Sheet" },
+        { label: "Import API Data" },
+        { separator: true },
+        { label: "AI Data Insights" },
+        { label: "Pivot Table" },
+        { label: "Goal Seek / Solver" },
+        { label: "Named Ranges" },
+    ],
+    "Tools": [
+        { label: "Script Editor", items: ["JavaScript/Python"] },
+        { label: "Automation Builder" },
+        { label: "API Integration Manager" },
+        { separator: true },
+        { label: "AI Formula Generator" },
+        { label: "Language Translation" },
+        { label: "OCR from Image" },
+        { label: "Voice Input" },
+        { label: "Data Merge from Multiple Sheets" },
+    ],
+    "AI Assistant": [
+        { label: "Chat with AI (Prompt Box)" },
+        { label: "AI Auto-Summarize Data" },
+        { label: "AI Create Charts" },
+        { label: "AI Build Reports" },
+        { separator: true },
+        { label: "AI Auto-Mail Merge" },
+        { label: "AI Workflow Automation" },
+        { label: "AI Web Scraping Tool" },
+        { label: "AI Meeting Scheduler (links with Calendly clone)" },
+    ],
+    "Power User Menu": [
+        { label: "Web Scraper", items: ["LinkedIn Scraper", "Website Data Extractor", "Bulk Contact Finder", "Phone Number Extractor"] },
+        { label: "CRM Sync", items: ["Push Data to CRM (HubSpot, Salesforce)", "Pull Data from CRM"] },
+        { label: "Email Automation", items: ["Bulk Email Sender", "Mail Merge with AI Personalization", "Schedule Emails", "Auto-Reply Templates"] },
+        { label: "Meeting Automation", items: ["Bulk Meeting Scheduling", "Smart Meeting Suggestions (AI-based)"] },
+        { label: "Data Fetchers", items: ["Fetch by Column Name", "Fetch by Row", "Live Stock Prices", "Weather Data"] },
+        { label: "Security Tools", items: ["Role-Based Access", "Auto-Redact Sensitive Data"] },
+        { label: "Custom Scripting", items: ["Trigger on Data Change", "Trigger on Schedule"] },
+        { label: "API Integrations", items: ["REST API Connector", "GraphQL Connector", "Google Workspace Sync", "Microsoft 365 Sync"] },
+    ]
+  };
 
   return (
      <div className="bg-background rounded-t-lg border-b border-border">
@@ -182,16 +294,30 @@ function SpreadsheetToolbar({ selectedCell, data, formula, onFormulaChange, onSt
         <div className="flex items-center justify-between p-1 border-b">
             <div className="flex items-center gap-2">
                 <Star className="w-5 h-5 text-yellow-500" />
-                <h1 className="text-lg font-semibold">spreadsheet</h1>
-                <Menubar className="border-0 p-0 h-auto">
-                    {['File', 'Edit', 'View', 'Insert', 'Format', 'Data', 'Tools', 'Extensions', 'Help'].map(menu => (
-                        <MenubarMenu key={menu}>
-                            <MenubarTrigger className="text-sm h-auto px-2 py-1">{menu}</MenubarTrigger>
-                             <MenubarContent>
-                                <MenubarItem onClick={() => handleMenuClick(`${menu} > Action 1`)}>Action 1</MenubarItem>
-                                <MenubarItem onClick={() => handleMenuClick(`${menu} > Action 2`)}>Action 2</MenubarItem>
-                                <MenubarSeparator />
-                                <MenubarItem onClick={() => handleMenuClick(`${menu} > Action 3`)}>Action 3</MenubarItem>
+                <h1 className="text-lg font-semibold">SheetX AI</h1>
+                 <Menubar className="border-0 p-0 h-auto">
+                    {Object.entries(menus).map(([menuTitle, menuItems]) => (
+                        <MenubarMenu key={menuTitle}>
+                            <MenubarTrigger className="text-sm h-auto px-2 py-1">
+                                {menuTitle === "Power User Menu" && <Rocket className="w-4 h-4 mr-2" />}
+                                {menuTitle}
+                            </MenubarTrigger>
+                            <MenubarContent>
+                                {menuItems.map((item, index) => (
+                                    item.separator ? <MenubarSeparator key={`sep-${index}`} /> :
+                                    item.items ? (
+                                        <MenubarSub key={item.label}>
+                                            <MenubarSubTrigger>{item.label}</MenubarSubTrigger>
+                                            <MenubarSubContent>
+                                                {item.items.map(subItem => (
+                                                    <MenubarItem key={subItem} onClick={() => handleMenuClick(`${menuTitle} > ${item.label} > ${subItem}`)}>{subItem}</MenubarItem>
+                                                ))}
+                                            </MenubarSubContent>
+                                        </MenubarSub>
+                                    ) : (
+                                        <MenubarItem key={item.label} onClick={() => handleMenuClick(`${menuTitle} > ${item.label}`)}>{item.label}</MenubarItem>
+                                    )
+                                ))}
                             </MenubarContent>
                         </MenubarMenu>
                     ))}
@@ -483,7 +609,5 @@ export function Spreadsheet() {
     </div>
   );
 }
-
-    
 
     
