@@ -71,8 +71,11 @@ export function EmailComposer({
   const handleLoadFromSheet = () => {
     const emailKey = Object.keys(firstRowData).find(k => k.toLowerCase().includes('email'));
     if (emailKey) {
-        setTo(firstRowData[emailKey]);
-        toast({ title: "Contact Loaded", description: "Contact from the first row of the spreadsheet has been loaded."});
+        const emailValue = Object.entries(firstRowData).find(([key, value]) => key.toLowerCase().includes('email'))?.[1];
+        if (emailValue) {
+          setTo(emailValue);
+          toast({ title: "Contact Loaded", description: "Contact from the first row of the spreadsheet has been loaded."});
+        }
     } else {
         toast({ variant: 'destructive', title: "Email Not Found", description: "Could not find a column with 'email' in the header."});
     }
@@ -151,7 +154,7 @@ export function EmailComposer({
                 </div>
               </div>
               <Button variant="ghost" size="icon" onClick={() => setIsFullScreen(!isFullScreen)}>
-                {isFullScreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4 />}
+                {isFullScreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
               </Button>
             </CardHeader>
             <CardContent className="p-4 space-y-4 flex-1">
@@ -199,7 +202,7 @@ export function EmailComposer({
                 <Label htmlFor="to" className="text-right text-muted-foreground">To</Label>
                 <div className="flex items-center gap-2">
                     <Input id="to" placeholder="recipient@example.com" className="flex-1" value={to} onChange={(e) => setTo(e.target.value)} />
-                    <Button variant="secondary" onClick={handleLoadFromSheet} disabled={!firstRowData}>
+                    <Button variant="secondary" onClick={handleLoadFromSheet} disabled={!Object.keys(firstRowData).length}>
                         <Sheet className="w-4 h-4 mr-2" />
                         From Sheet
                     </Button>
@@ -260,7 +263,7 @@ export function EmailComposer({
             <Card className="bg-card/30">
               <CardHeader>
                 <DialogTitle className="text-base flex items-center gap-2"><Sparkles className="text-primary"/>Live Preview</DialogTitle>
-                <DialogDescription>Previewing with data from Sheet: Row 1</DialogDescription>
+                <DialogDescription>Previewing with data from Sheet: Row 2</DialogDescription>
               </CardHeader>
               <CardContent className="text-sm space-y-2">
                  <p className="font-semibold text-foreground">{previewSubject}</p>
@@ -337,3 +340,7 @@ export function EmailComposer({
     </Dialog>
   );
 }
+
+    
+
+    
