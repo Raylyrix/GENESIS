@@ -15,7 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { Send, Mail, Code, User, Building, Paperclip, Minimize, Maximize, Clock, Users, Wand2, ChevronDown, Sheet, Sparkles } from 'lucide-react';
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from '@/lib/utils';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -92,7 +92,8 @@ export function EmailComposer({ open, onOpenChange }: { open: boolean, onOpenCha
                     <Mail className="h-5 w-5 text-primary" />
                  </div>
                 <div>
-                    <CardTitle className="text-lg text-foreground">Compose Email</CardTitle>
+                    <DialogTitle className="text-lg text-foreground">Compose Email</DialogTitle>
+                    <DialogDescription className="sr-only">Compose and send emails, with options for scheduling, batching, and using templates.</DialogDescription>
                 </div>
               </div>
               <Button variant="ghost" size="icon" onClick={() => setIsFullScreen(!isFullScreen)}>
@@ -227,4 +228,3 @@ export function EmailComposer({ open, onOpenChange }: { open: boolean, onOpenCha
     </Dialog>
   );
 }
-
