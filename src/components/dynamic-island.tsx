@@ -10,7 +10,12 @@ import { cn } from '@/lib/utils';
 export function DynamicIsland() {
   const { setActiveView, activeView } = useApp();
   const [isExpanded, setIsExpanded] = useState(false);
-  const [showNotification, setShowNotification] = useState(true);
+  const [showNotification, setShowNotification] = useState(false);
+
+  useEffect(() => {
+    // Only show the notification on the client-side after initial render
+    setShowNotification(true);
+  }, []);
 
   const navItems = [
     { id: 'email', icon: Mail, label: 'Email' },
