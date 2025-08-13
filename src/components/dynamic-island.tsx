@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 export function DynamicIsland() {
   const { setActiveView, activeView } = useApp();
   const [isExpanded, setIsExpanded] = useState(false);
+  const [isHovering, setIsHovering] = useState(false);
 
   const navItems = [
     { id: 'email', icon: Mail, label: 'Email' },
@@ -31,13 +32,18 @@ export function DynamicIsland() {
   const islandHeight = activeView ? `h-14` : `h-14`;
 
   return (
-    <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center justify-center">
+    <div 
+      className="fixed top-0 left-0 right-0 h-24 z-50"
+      onMouseEnter={() => setIsHovering(true)}
+      onMouseLeave={() => setIsHovering(false)}
+    >
       <div 
         className={cn(
-            "flex items-center justify-center bg-black text-white rounded-full shadow-2xl transition-all duration-500 ease-in-out",
+            "absolute top-4 left-1/2 -translate-x-1/2 flex items-center justify-center bg-black text-white rounded-full shadow-2xl transition-all duration-500 ease-in-out",
             islandWidth,
             islandHeight,
-            isExpanded ? 'gap-2 px-4' : 'gap-0 px-2'
+            isExpanded ? 'gap-2 px-4' : 'gap-0 px-2',
+            isHovering || activeView ? 'translate-y-0 opacity-100' : '-translate-y-full opacity-0'
         )}
         onClick={handleIslandClick}
       >
