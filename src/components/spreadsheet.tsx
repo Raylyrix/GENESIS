@@ -175,6 +175,7 @@ function SpreadsheetToolbar({ selectedCell, data, formula, onFormulaChange, onSt
   const formatButtons = [
       { icon: Bold, style: 'isBold', variant: selectedCellStyle?.isBold },
       { icon: Italic, style: 'isItalic', variant: selectedCellStyle?.isItalic },
+      { icon: Underline, style: 'isUnderline', variant: selectedCellStyle?.isUnderline },
       { icon: Strikethrough, style: 'isStrikethrough', variant: selectedCellStyle?.isStrikethrough },
       { icon: Palette, action: 'Text color' },
   ];
@@ -609,5 +610,3 @@ export function Spreadsheet() {
     </div>
   );
 }
-
-    
