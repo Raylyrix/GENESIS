@@ -8,7 +8,8 @@ import {
     Paintbrush, Sigma, Search, MessageSquare, Video, Clock, Star, Pilcrow,
     ChevronDown, ChevronUp, ChevronsUpDown, AlignLeft, AlignCenter, AlignRight,
     WrapText, AlignVerticalJustifyStart, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd,
-    ArrowUp, ArrowDown, Merge, Filter, Palette, MinusSquare, PanelBottom, PlusSquare
+    ArrowUp, ArrowDown, Merge, Filter, Palette, MinusSquare, PanelBottom, PlusSquare,
+    Users, Shield, Link2, Copy
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -41,6 +42,9 @@ import {
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { ClientOnly } from './client-only';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Separator } from './ui/separator';
 
 const COLS = 26; // A-Z
 const ROWS = 100;
@@ -70,6 +74,81 @@ initialData[2][1] = { value: 'John Smith' };
 initialData[2][2] = { value: 'john.smith@futuresys.co' };
 initialData[2][3] = { value: 'Negotiation' };
 initialData[2][4] = { value: '120000' };
+
+function ShareDialog() {
+  const { toast } = useToast();
+
+  const copyLink = () => {
+    toast({ title: "Link Copied", description: "Sharing link has been copied to your clipboard."});
+  }
+
+  const sendInvite = () => {
+    toast({ title: "Invite Sent (Mock)", description: "Your invitation has been sent."});
+  }
+
+  return (
+    <DialogContent className="sm:max-w-[600px]">
+      <DialogHeader>
+        <DialogTitle>Share Spreadsheet</DialogTitle>
+        <DialogDescription>
+          Invite collaborators or create a shareable link.
+        </DialogDescription>
+      </DialogHeader>
+      <div className="space-y-4 py-4">
+        <div className="flex items-center space-x-2">
+          <Input id="email" placeholder="Enter email addresses..." className="flex-1" />
+          <Button type="submit" onClick={sendInvite}>Send Invite</Button>
+        </div>
+        <Separator />
+        <div className="space-y-2">
+          <h4 className="text-sm font-medium">People with access</h4>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <Avatar>
+                <AvatarImage src="https://github.com/shadcn.png" alt="@shadcn" />
+                <AvatarFallback>CN</AvatarFallback>
+              </Avatar>
+              <div>
+                <p className="text-sm font-medium">You</p>
+                <p className="text-xs text-muted-foreground">user@cognito.app</p>
+              </div>
+            </div>
+            <span className="text-sm text-muted-foreground">Owner</span>
+          </div>
+        </div>
+        <Separator />
+        <div className="space-y-2">
+          <h4 className="text-sm font-medium">General access</h4>
+          <div className="flex items-center gap-3">
+             <div className="w-10 h-10 rounded-full bg-secondary flex items-center justify-center">
+                <Link2 className="w-5 h-5 text-muted-foreground" />
+            </div>
+            <div>
+              <Select defaultValue='viewer'>
+                <SelectTrigger className="w-40">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="viewer">Viewer</SelectItem>
+                  <SelectItem value="commenter">Commenter</SelectItem>
+                  <SelectItem value="editor">Editor</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground mt-1">Anyone with the link can view.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="flex justify-end">
+          <Button variant="outline" onClick={copyLink}>
+            <Copy className="mr-2 h-4 w-4" />
+            Copy link
+          </Button>
+      </div>
+    </DialogContent>
+  );
+}
+
 
 function SpreadsheetToolbar({ selectedCell, data, formula, onFormulaChange, onStyleToggle, onFormulaBarFocus }) {
   const selectedCellStyle = useMemo(() => {
@@ -130,8 +209,18 @@ function SpreadsheetToolbar({ selectedCell, data, formula, onFormulaChange, onSt
                         <DropdownMenuItem>Zoom</DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
-                <Button className="bg-blue-500 hover:bg-blue-600 text-white">Share</Button>
-                <div className="w-8 h-8 rounded-full bg-red-500 text-white flex items-center justify-center font-bold text-sm cursor-pointer">A</div>
+                <Dialog>
+                  <DialogTrigger asChild>
+                    <Button className="bg-blue-500 hover:bg-blue-600 text-white">
+                      <Users className="mr-2 h-4 w-4" /> Share
+                    </Button>
+                  </DialogTrigger>
+                  <ShareDialog />
+                </Dialog>
+                <Avatar>
+                  <AvatarImage src="https://github.com/shadcn.png" alt="@shadcn" />
+                  <AvatarFallback>CN</AvatarFallback>
+                </Avatar>
             </div>
         </div>
         {/* Toolbar */}
@@ -390,3 +479,5 @@ export function Spreadsheet() {
     </div>
   );
 }
+
+    
