@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { 
     Bold, Italic, Underline, DollarSign, Percent, MoreVertical, Link as LinkIcon, 
     BarChart, Strikethrough, PaintBucket, Minus, Plus, Printer, Undo, Redo, 
@@ -53,9 +53,12 @@ import { useAuth } from '@/context/auth-context';
 import { db } from '@/lib/firebase';
 import { doc, setDoc, onSnapshot, getDoc } from "firebase/firestore";
 import { debounce } from 'lodash';
+import { useVirtualizer } from '@tanstack/react-virtual';
 
-const COLS = 26; // A-Z
-const ROWS = 100;
+
+const COLS = 1000;
+const ROWS = 10000;
+
 
 type CellData = {
   value: string;
@@ -65,24 +68,22 @@ type CellData = {
   isStrikethrough?: boolean;
 };
 
-const createInitialData = (): CellData[][] => {
-    const initialData = Array.from({ length: ROWS }, () =>
-        Array.from({ length: COLS }, (): CellData => ({ value: '' }))
-    );
+const createInitialData = (): Record<string, CellData> => {
+    const initialData: Record<string, CellData> = {};
 
-    initialData[0][0] = { value: "Type '=AI(\"your prompt\")' to generate a formula." };
-    initialData[1][0] = { value: 'Innovate Inc.' };
-    initialData[1][1] = { value: 'Jane Doe' };
-    initialData[1][2] = { value: 'jane.doe@innovate.com' };
-    initialData[1][3] = { value: 'Lead' };
-    initialData[1][4] = { value: '50000' };
+    initialData['0:0'] = { value: "Type '=AI(\"your prompt\")' to generate a formula." };
+    initialData['1:0'] = { value: 'Innovate Inc.' };
+    initialData['1:1'] = { value: 'Jane Doe' };
+    initialData['1:2'] = { value: 'jane.doe@innovate.com' };
+    initialData['1:3'] = { value: 'Lead' };
+    initialData['1:4'] = { value: '50000' };
 
-    initialData[2][0] = { value: 'Future Systems' };
-    initialData[2][1] = { value: 'John Smith' };
-    initialData[2][2] = { value: 'john.smith@futuresys.co' };
-    initialData[2][3] = { value: 'Negotiation' };
-    initialData[2][4] = { value: '120000' };
-
+    initialData['2:0'] = { value: 'Future Systems' };
+    initialData['2:1'] = { value: 'John Smith' };
+    initialData['2:2'] = { value: 'john.smith@futuresys.co' };
+    initialData['2:3'] = { value: 'Negotiation' };
+    initialData['2:4'] = { value: '120000' };
+    
     return initialData;
 };
 
@@ -165,7 +166,8 @@ function ShareDialog() {
 function SpreadsheetToolbar({ selectedCell, data, formula, onFormulaChange, onStyleToggle, onFormulaBarFocus }) {
   const selectedCellStyle = useMemo(() => {
     if (!selectedCell) return {};
-    return data[selectedCell.row][selectedCell.col] || {};
+    const key = `${selectedCell.row}:${selectedCell.col}`;
+    return data[key] || {};
   }, [selectedCell, data]);
   
   const { toast } = useToast();
@@ -439,22 +441,49 @@ function SpreadsheetToolbar({ selectedCell, data, formula, onFormulaChange, onSt
               value={formula}
               onChange={onFormulaChange}
               onFocus={onFormulaBarFocus}
+              onBlur={() => onFormulaChange(undefined, true)}
             />
       </div>
     </div>
   );
 }
 
-const getColumnName = (index: number) => String.fromCharCode(65 + index);
+const getColumnName = (index: number) => {
+    let name = '';
+    let dividend = index + 1;
+    while (dividend > 0) {
+        const modulo = (dividend - 1) % 26;
+        name = String.fromCharCode(65 + modulo) + name;
+        dividend = Math.floor((dividend - modulo) / 26);
+    }
+    return name;
+}
 
 export function Spreadsheet() {
-  const [data, setData] = useState<CellData[][]>(() => createInitialData());
+  const [data, setData] = useState<Record<string, CellData>>({});
   const [selectedCell, setSelectedCell] = useState<{ row: number; col: number } | null>({row: 0, col: 0});
   const [editingCell, setEditingCell] = useState<{ row: number; col: number } | null>(null);
   const [formula, setFormula] = useState('');
   const { toast } = useToast();
   const { user } = useAuth();
-  const sheetId = "defaultSheet"; // For now, we use one default sheet per user
+  const sheetId = "defaultSheet";
+
+  const parentRef = useRef<HTMLDivElement>(null);
+
+  const rowVirtualizer = useVirtualizer({
+    count: ROWS,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => 35,
+    overscan: 5,
+  });
+
+  const columnVirtualizer = useVirtualizer({
+    horizontal: true,
+    count: COLS,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => 100,
+    overscan: 5,
+  });
 
   const debouncedSave = useCallback(
     debounce((newData) => {
@@ -466,7 +495,7 @@ export function Spreadsheet() {
     [user, sheetId]
   );
 
-  useEffect(() => {
+ useEffect(() => {
     if (!user) return;
     const sheetRef = doc(db, "users", user.uid, "sheets", sheetId);
     
@@ -477,16 +506,16 @@ export function Spreadsheet() {
           if (docData && docData.cells) {
             const parsedData = JSON.parse(docData.cells);
             setData(parsedData);
+          } else {
+             setData(createInitialData());
           }
         } catch (e) {
           console.error("Error parsing sheet data from Firestore:", e);
-          const initialData = createInitialData();
-          setData(initialData);
+          setData(createInitialData());
         }
       } else {
         const initialData = createInitialData();
         setData(initialData);
-        // Only write if the document doesn't exist.
         setDoc(sheetRef, { cells: JSON.stringify(initialData) }).catch(e => console.error("Error creating sheet:", e));
       }
     }, (error) => {
@@ -501,28 +530,31 @@ export function Spreadsheet() {
     return () => unsubscribe();
   }, [user, sheetId, toast]);
 
-
-  const updateData = (newData: CellData[][]) => {
+  const updateData = (newData: Record<string, CellData>) => {
     setData(newData);
     debouncedSave(newData);
   };
+  
+  const getCell = (row: number, col: number) => {
+      return data[`${row}:${col}`] ?? { value: '' };
+  };
 
-  useMemo(() => {
+  useEffect(() => {
     if (selectedCell) {
-        setFormula(data[selectedCell.row][selectedCell.col].value);
+        setFormula(getCell(selectedCell.row, selectedCell.col).value);
     }
   }, [selectedCell, data]);
 
-
   const handleCellChange = async (row: number, col: number, value: string) => {
-    const newData = data.map(r => r.map(c => ({...c})));
-    const cell = newData[row][col]
+    const key = `${row}:${col}`;
+    const newData = {...data};
+    const cell = newData[key] ?? {};
     
     if (value.startsWith('=AI("') && value.endsWith('")')) {
         const prompt = value.substring(5, value.length - 2);
         try {
             const result = await suggestSpreadsheetFormulas({ description: prompt });
-            cell.value = result.formula;
+            newData[key] = { ...cell, value: result.formula };
         } catch (error) {
             console.error("AI formula suggestion failed:", error);
             toast({
@@ -530,10 +562,10 @@ export function Spreadsheet() {
                 title: "Error",
                 description: "Failed to generate formula. Please try again.",
             });
-            cell.value = value;
+            newData[key] = { ...cell, value };
         }
     } else {
-        cell.value = value;
+        newData[key] = { ...cell, value };
     }
 
     updateData(newData);
@@ -542,27 +574,21 @@ export function Spreadsheet() {
   const handleSelectCell = (row: number, col: number) => {
     if (editingCell?.row === row && editingCell?.col === col) return;
     setSelectedCell({ row, col });
-    setFormula(data[row][col].value);
+    setFormula(getCell(row, col).value);
     setEditingCell(null);
   };
   
   const handleDoubleClick = (row: number, col: number) => {
     setSelectedCell({ row, col });
     setEditingCell({ row, col });
-    setFormula(data[row][col].value);
+    setFormula(getCell(row, col).value);
   };
 
-  const handleFormulaChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const newFormula = e.target.value;
+  const handleFormulaChange = (e?: React.ChangeEvent<HTMLInputElement>, commit: boolean = false) => {
+    const newFormula = e ? e.target.value : formula;
     setFormula(newFormula);
-    if (selectedCell) {
-      // Defer the actual data update until blur or Enter
-    }
-  };
-
-  const handleFormulaCommit = () => {
-    if (selectedCell) {
-        handleCellChange(selectedCell.row, selectedCell.col, formula);
+    if (commit && selectedCell) {
+        handleCellChange(selectedCell.row, selectedCell.col, newFormula);
     }
   };
 
@@ -578,8 +604,10 @@ export function Spreadsheet() {
   const toggleStyle = (style: keyof Omit<CellData, 'value'>) => {
     if (!selectedCell) return;
     const { row, col } = selectedCell;
-    const newData = data.map(r => r.map(c => ({...c})));
-    newData[row][col][style] = !newData[row][col][style];
+    const key = `${row}:${col}`;
+    const newData = {...data};
+    const cell = newData[key] ?? { value: '' };
+    newData[key] = { ...cell, [style]: !cell[style] };
     updateData(newData);
   };
   
@@ -593,7 +621,9 @@ export function Spreadsheet() {
     toast({ title: "Sheet Action", description: `${action} (mock)` });
   };
 
-  const CellMenu = ({row, col}: {row: number, col: number}) => (
+  const CellMenu = ({row, col}: {row: number, col: number}) => {
+    const cell = getCell(row, col);
+    return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" className="h-6 w-6 ml-auto opacity-0 group-hover:opacity-100">
@@ -601,7 +631,7 @@ export function Spreadsheet() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent>
-        <DropdownMenuItem onSelect={() => toast({title: "Data Enrichment (mock)", description:`Enriching data for ${data[row][col].value}`})}>
+        <DropdownMenuItem onSelect={() => toast({title: "Data Enrichment (mock)", description:`Enriching data for ${cell.value}`})}>
           <LinkIcon className="mr-2 h-4 w-4" />
           <span>Enrich with Web Data</span>
         </DropdownMenuItem>
@@ -611,7 +641,7 @@ export function Spreadsheet() {
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
-  );
+  )};
 
   return (
     <div className="flex flex-col h-full bg-card shadow-sm p-4">
@@ -625,69 +655,117 @@ export function Spreadsheet() {
                 onFormulaBarFocus={handleFormulaBarFocus}
             />
        </ClientOnly>
-      <div className="flex-1 overflow-auto border-x border-b">
-        <Table className="border-collapse">
-          <TableHeader className="sticky top-0 bg-card z-10">
-            <TableRow>
-              <TableHead className="w-12 text-center sticky left-0 bg-secondary z-20 select-none">#</TableHead>
-              {Array.from({ length: COLS }).map((_, colIndex) => (
-                <TableHead key={colIndex} className="text-center select-none min-w-[150px] bg-secondary">
-                  {getColumnName(colIndex)}
-                </TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {data.map((row, rowIndex) => (
-              <TableRow key={rowIndex}>
-                <TableCell className="w-12 text-center font-semibold text-muted-foreground sticky left-0 bg-secondary z-10 select-none">{rowIndex + 1}</TableCell>
-                {row.map((cell, colIndex) => {
-                  const isSelected = selectedCell?.row === rowIndex && selectedCell?.col === colIndex;
-                  const isEditing = editingCell?.row === rowIndex && editingCell?.col === colIndex;
-
-                  return (
-                    <TableCell
-                      key={colIndex}
-                      className={cn("p-0 border m-0 h-9 min-w-[150px] group", isSelected && 'ring-2 ring-primary ring-inset z-10 bg-blue-50')}
-                      onClick={() => handleSelectCell(rowIndex, colIndex)}
-                      onDoubleClick={() => handleDoubleClick(rowIndex, colIndex)}
-                    >
-                      {isEditing ? (
-                        <Input
-                          autoFocus
-                          value={cell.value}
-                          onChange={(e) => {
-                            const newData = [...data];
-                            newData[rowIndex][colIndex] = { ...newData[rowIndex][colIndex], value: e.target.value };
-                            setData(newData);
-                          }}
-                          onBlur={(e) => {
-                            setEditingCell(null);
-                            handleCellChange(rowIndex, colIndex, e.target.value);
-                          }}
-                          onKeyDown={(e) => { 
-                            if(e.key === 'Enter') {
-                                setEditingCell(null);
-                                handleCellChange(rowIndex, colIndex, e.target.value);
-                            }
-                          }}
-                          className={cn("w-full h-full p-2 border-0 ring-0 focus-visible:ring-0 bg-transparent", getCellClassName(cell))}
-                        />
-                      ) : (
-                        <div className="flex items-center w-full h-full px-2">
-                          <span className={cn("truncate", getCellClassName(cell))}>
-                            {cell.value}
-                          </span>
-                          {cell.value && <CellMenu row={rowIndex} col={colIndex}/>}
-                        </div>
-                      )}
-                    </TableCell>
-                  );
-                })}
-              </TableRow>
+       <div ref={parentRef} className="flex-1 overflow-auto border-x border-b relative">
+        <div
+          style={{
+            height: `${rowVirtualizer.getTotalSize()}px`,
+            width: `${columnVirtualizer.getTotalSize()}px`,
+            position: 'relative',
+          }}
+        >
+          {/* Header Row */}
+          <div
+            className="sticky top-0 z-20"
+            style={{
+              display: 'flex',
+              position: 'sticky',
+              top: 0,
+              left: `${-columnVirtualizer.options.scrollPaddingStart}px`,
+              marginLeft: `${rowVirtualizer.options.scrollPaddingStart}px`,
+            }}
+          >
+            <div className="w-12 text-center sticky left-0 bg-secondary z-20 select-none flex items-center justify-center border-b border-r">#</div>
+            {columnVirtualizer.getVirtualItems().map((virtualColumn) => (
+              <div
+                key={virtualColumn.index}
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  width: `${virtualColumn.size}px`,
+                  height: '35px',
+                  transform: `translateX(${virtualColumn.start}px)`,
+                }}
+                className="text-center select-none min-w-[100px] bg-secondary border-b border-r flex items-center justify-center"
+              >
+                {getColumnName(virtualColumn.index)}
+              </div>
             ))}
-          </TableBody>
-        </Table>
+          </div>
+
+          {/* Data Rows */}
+          {rowVirtualizer.getVirtualItems().map((virtualRow) => (
+            <div
+              key={virtualRow.index}
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: '100%',
+                height: `${virtualRow.size}px`,
+                transform: `translateY(${virtualRow.start + 35}px)`, // +35 for header height
+                display: 'flex',
+              }}
+            >
+              <div className="w-12 text-center font-semibold text-muted-foreground sticky left-0 bg-secondary z-10 select-none flex items-center justify-center border-b border-r">{virtualRow.index + 1}</div>
+              {columnVirtualizer.getVirtualItems().map((virtualColumn) => {
+                const rowIndex = virtualRow.index;
+                const colIndex = virtualColumn.index;
+                const isSelected = selectedCell?.row === rowIndex && selectedCell?.col === colIndex;
+                const isEditing = editingCell?.row === rowIndex && editingCell?.col === colIndex;
+                const cell = getCell(rowIndex, colIndex);
+
+                return (
+                  <div
+                    key={virtualColumn.index}
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
+                      width: `${virtualColumn.size}px`,
+                      height: `${virtualRow.size}px`,
+                      transform: `translateX(${virtualColumn.start}px)`,
+                    }}
+                    className={cn("p-0 border-b border-r m-0 h-9 min-w-[100px] group", isSelected && 'ring-2 ring-primary ring-inset z-10 bg-blue-50')}
+                    onClick={() => handleSelectCell(rowIndex, colIndex)}
+                    onDoubleClick={() => handleDoubleClick(rowIndex, colIndex)}
+                  >
+                    {isEditing ? (
+                      <Input
+                        autoFocus
+                        value={cell.value}
+                        onChange={(e) => {
+                          const key = `${rowIndex}:${colIndex}`;
+                          const newData = {...data};
+                          newData[key] = { ...getCell(rowIndex, colIndex), value: e.target.value };
+                          setData(newData);
+                        }}
+                        onBlur={(e) => {
+                          setEditingCell(null);
+                          handleCellChange(rowIndex, colIndex, e.target.value);
+                        }}
+                        onKeyDown={(e) => { 
+                          if(e.key === 'Enter') {
+                              setEditingCell(null);
+                              handleCellChange(rowIndex, colIndex, e.target.value);
+                          }
+                        }}
+                        className={cn("w-full h-full p-2 border-0 ring-0 focus-visible:ring-0 bg-transparent", getCellClassName(cell))}
+                      />
+                    ) : (
+                      <div className="flex items-center w-full h-full px-2">
+                        <span className={cn("truncate", getCellClassName(cell))}>
+                          {cell.value}
+                        </span>
+                        {cell.value && <CellMenu row={rowIndex} col={colIndex}/>}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
       </div>
       <div className="flex items-center gap-2 p-1 border-t bg-background rounded-b-lg">
           <Button variant="ghost" size="icon" onClick={() => handleSheetMenuClick('Add Sheet')}><PlusSquare className="h-5 w-5" /></Button>
@@ -709,5 +787,3 @@ export function Spreadsheet() {
     </div>
   );
 }
-
-    
