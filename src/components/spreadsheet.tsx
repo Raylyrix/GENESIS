@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
+import { ClientOnly } from './client-only';
 
 const COLS = 26; // A-Z
 const ROWS = 100;
@@ -55,12 +56,46 @@ initialData[2][2] = { value: 'john.smith@futuresys.co' };
 initialData[2][3] = { value: 'Negotiation' };
 initialData[2][4] = { value: '120000' };
 
+function SpreadsheetToolbar({ selectedCell, data, formula, onFormulaChange, onStyleToggle, onFormulaBarFocus }) {
+  const selectedCellStyle = useMemo(() => {
+    if (!selectedCell) return {};
+    return data[selectedCell.row][selectedCell.col] || {};
+  }, [selectedCell, data]);
+
+  return (
+    <header className="p-2 border-b flex items-center gap-2 flex-wrap bg-background rounded-t-lg">
+      <Button variant={selectedCellStyle?.isBold ? "secondary" : "ghost"} size="icon" onClick={() => onStyleToggle('isBold')}><Bold className="h-4 w-4" /></Button>
+      <Button variant={selectedCellStyle?.isItalic ? "secondary" : "ghost"} size="icon" onClick={() => onStyleToggle('isItalic')}><Italic className="h-4 w-4" /></Button>
+      <Button variant={selectedCellStyle?.isUnderline ? "secondary" : "ghost"} size="icon" onClick={() => onStyleToggle('isUnderline')}><Underline className="h-4 w-4" /></Button>
+      <div className="w-px h-6 bg-border mx-2" />
+      <Button variant="ghost" size="icon"><DollarSign className="h-4 w-4" /></Button>
+      <Button variant="ghost" size="icon"><Percent className="h-4 w-4" /></Button>
+      <div className="flex-1 px-2">
+        <Input
+          placeholder="fx"
+          className="w-full bg-background"
+          value={formula}
+          onChange={onFormulaChange}
+          onFocus={onFormulaBarFocus}
+        />
+      </div>
+    </header>
+  );
+}
+
 export function Spreadsheet() {
   const [data, setData] = useState<CellData[][]>(initialData);
   const [selectedCell, setSelectedCell] = useState<{ row: number; col: number } | null>({row: 0, col: 0});
   const [editingCell, setEditingCell] = useState<{ row: number; col: number } | null>(null);
-  const [formula, setFormula] = useState(initialData[0][0].value);
+  const [formula, setFormula] = useState('');
   const { toast } = useToast();
+
+  useMemo(() => {
+    if (selectedCell) {
+        setFormula(data[selectedCell.row][selectedCell.col].value);
+    }
+  }, [selectedCell, data]);
+
 
   const handleCellChange = (row: number, col: number, value: string) => {
     const newData = data.map(r => r.map(c => ({...c})));
@@ -105,11 +140,6 @@ export function Spreadsheet() {
   };
 
   const getColumnName = (index: number) => String.fromCharCode(65 + index);
-
-  const selectedCellStyle = useMemo(() => {
-    if (!selectedCell) return {};
-    return data[selectedCell.row][selectedCell.col];
-  }, [selectedCell, data]);
   
   const handleFormulaBarFocus = () => {
     if(selectedCell) {
@@ -139,23 +169,16 @@ export function Spreadsheet() {
 
   return (
     <div className="flex flex-col h-full bg-card shadow-sm p-4">
-      <header className="p-2 border-b flex items-center gap-2 flex-wrap bg-background rounded-t-lg">
-        <Button variant={selectedCellStyle?.isBold ? "secondary" : "ghost"} size="icon" onClick={() => toggleStyle('isBold')}><Bold className="h-4 w-4" /></Button>
-        <Button variant={selectedCellStyle?.isItalic ? "secondary" : "ghost"} size="icon" onClick={() => toggleStyle('isItalic')}><Italic className="h-4 w-4" /></Button>
-        <Button variant={selectedCellStyle?.isUnderline ? "secondary" : "ghost"} size="icon" onClick={() => toggleStyle('isUnderline')}><Underline className="h-4 w-4" /></Button>
-        <div className="w-px h-6 bg-border mx-2" />
-        <Button variant="ghost" size="icon"><DollarSign className="h-4 w-4" /></Button>
-        <Button variant="ghost" size="icon"><Percent className="h-4 w-4" /></Button>
-        <div className="flex-1 px-2">
-            <Input 
-              placeholder="fx" 
-              className="w-full bg-background"
-              value={formula}
-              onChange={handleFormulaChange}
-              onFocus={handleFormulaBarFocus}
-            />
-        </div>
-      </header>
+       <ClientOnly>
+        <SpreadsheetToolbar
+          selectedCell={selectedCell}
+          data={data}
+          formula={formula}
+          onFormulaChange={handleFormulaChange}
+          onStyleToggle={toggleStyle}
+          onFormulaBarFocus={handleFormulaBarFocus}
+        />
+      </ClientOnly>
       <div className="flex-1 overflow-auto border-x border-b rounded-b-lg">
         <Table className="border-collapse">
           <TableHeader className="sticky top-0 bg-card z-10">
