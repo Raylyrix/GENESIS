@@ -1,3 +1,4 @@
+
 "use client"
 
 import * as React from "react"
@@ -5,21 +6,21 @@ import * as React from "react"
 const MOBILE_BREAKPOINT = 768
 
 export function useIsMobile() {
-  const [isMobile, setIsMobile] = React.useState(false);
-  const [hasMounted, setHasMounted] = React.useState(false);
+  const [isMobile, setIsMobile] = React.useState(false)
+  const [hasMounted, setHasMounted] = React.useState(false)
 
   React.useEffect(() => {
-    setHasMounted(true);
+    setHasMounted(true)
     const checkDevice = () => {
       setIsMobile(window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`).matches)
     }
 
-    checkDevice();
-    window.addEventListener("resize", checkDevice);
+    checkDevice()
+    window.addEventListener("resize", checkDevice)
     return () => {
-      window.removeEventListener("resize", checkDevice);
-    };
-  }, []);
+      window.removeEventListener("resize", checkDevice)
+    }
+  }, [])
 
-  return { isMobile, hasMounted };
+  return { isMobile, hasMounted }
 }

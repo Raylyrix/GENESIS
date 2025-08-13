@@ -1,6 +1,7 @@
+
 "use client";
 
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { Bold, Italic, Underline, DollarSign, Percent, MoreVertical, Link as LinkIcon, BarChart } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,8 +22,8 @@ import {
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 
-const COLS = 10; // A-J
-const ROWS = 50;
+const COLS = 26; // A-Z
+const ROWS = 100;
 
 type CellData = {
   value: string;
@@ -56,9 +57,9 @@ initialData[2][4] = { value: '120000' };
 
 export function Spreadsheet() {
   const [data, setData] = useState<CellData[][]>(initialData);
-  const [selectedCell, setSelectedCell] = useState<{ row: number; col: number } | null>(null);
+  const [selectedCell, setSelectedCell] = useState<{ row: number; col: number } | null>({row: 0, col: 0});
   const [editingCell, setEditingCell] = useState<{ row: number; col: number } | null>(null);
-  const [formula, setFormula] = useState('');
+  const [formula, setFormula] = useState(initialData[0][0].value);
   const { toast } = useToast();
 
   const handleCellChange = (row: number, col: number, value: string) => {
@@ -68,6 +69,7 @@ export function Spreadsheet() {
   };
 
   const handleSelectCell = (row: number, col: number) => {
+    if (editingCell?.row === row && editingCell?.col === col) return;
     setSelectedCell({ row, col });
     setFormula(data[row][col].value);
     setEditingCell(null);
@@ -108,6 +110,12 @@ export function Spreadsheet() {
     if (!selectedCell) return {};
     return data[selectedCell.row][selectedCell.col];
   }, [selectedCell, data]);
+  
+  const handleFormulaBarFocus = () => {
+    if(selectedCell) {
+        setEditingCell(selectedCell);
+    }
+  };
 
   const CellMenu = ({row, col}: {row: number, col: number}) => (
     <DropdownMenu>
@@ -130,30 +138,31 @@ export function Spreadsheet() {
   );
 
   return (
-    <div className="flex flex-col h-[calc(100vh-10rem)] bg-card rounded-lg border shadow-sm">
-      <div className="p-2 border-b flex items-center gap-2 flex-wrap">
-        <Button variant={selectedCellStyle.isBold ? "secondary" : "ghost"} size="icon" onClick={() => toggleStyle('isBold')}><Bold className="h-4 w-4" /></Button>
-        <Button variant={selectedCellStyle.isItalic ? "secondary" : "ghost"} size="icon" onClick={() => toggleStyle('isItalic')}><Italic className="h-4 w-4" /></Button>
-        <Button variant={selectedCellStyle.isUnderline ? "secondary" : "ghost"} size="icon" onClick={() => toggleStyle('isUnderline')}><Underline className="h-4 w-4" /></Button>
+    <div className="flex flex-col h-full bg-card shadow-sm p-4">
+      <header className="p-2 border-b flex items-center gap-2 flex-wrap bg-background rounded-t-lg">
+        <Button variant={selectedCellStyle?.isBold ? "secondary" : "ghost"} size="icon" onClick={() => toggleStyle('isBold')}><Bold className="h-4 w-4" /></Button>
+        <Button variant={selectedCellStyle?.isItalic ? "secondary" : "ghost"} size="icon" onClick={() => toggleStyle('isItalic')}><Italic className="h-4 w-4" /></Button>
+        <Button variant={selectedCellStyle?.isUnderline ? "secondary" : "ghost"} size="icon" onClick={() => toggleStyle('isUnderline')}><Underline className="h-4 w-4" /></Button>
         <div className="w-px h-6 bg-border mx-2" />
         <Button variant="ghost" size="icon"><DollarSign className="h-4 w-4" /></Button>
         <Button variant="ghost" size="icon"><Percent className="h-4 w-4" /></Button>
-      </div>
-      <div className="p-2 border-b">
-        <Input 
-          placeholder="fx" 
-          className="w-full bg-background"
-          value={formula}
-          onChange={handleFormulaChange}
-        />
-      </div>
-      <div className="flex-1 overflow-auto">
+        <div className="flex-1 px-2">
+            <Input 
+              placeholder="fx" 
+              className="w-full bg-background"
+              value={formula}
+              onChange={handleFormulaChange}
+              onFocus={handleFormulaBarFocus}
+            />
+        </div>
+      </header>
+      <div className="flex-1 overflow-auto border-x border-b rounded-b-lg">
         <Table className="border-collapse">
           <TableHeader className="sticky top-0 bg-card z-10">
             <TableRow>
-              <TableHead className="w-12 text-center sticky left-0 bg-card z-20">#</TableHead>
+              <TableHead className="w-12 text-center sticky left-0 bg-card z-20 select-none">#</TableHead>
               {Array.from({ length: COLS }).map((_, colIndex) => (
-                <TableHead key={colIndex} className="text-center">
+                <TableHead key={colIndex} className="text-center select-none min-w-[150px]">
                   {getColumnName(colIndex)}
                 </TableHead>
               ))}
@@ -162,7 +171,7 @@ export function Spreadsheet() {
           <TableBody>
             {data.map((row, rowIndex) => (
               <TableRow key={rowIndex}>
-                <TableCell className="w-12 text-center font-semibold text-muted-foreground sticky left-0 bg-card z-10">{rowIndex + 1}</TableCell>
+                <TableCell className="w-12 text-center font-semibold text-muted-foreground sticky left-0 bg-card z-10 select-none">{rowIndex + 1}</TableCell>
                 {row.map((cell, colIndex) => {
                   const isSelected = selectedCell?.row === rowIndex && selectedCell?.col === colIndex;
                   const isEditing = editingCell?.row === rowIndex && editingCell?.col === colIndex;
@@ -180,7 +189,8 @@ export function Spreadsheet() {
                           value={cell.value}
                           onChange={(e) => handleCellChange(rowIndex, colIndex, e.target.value)}
                           onBlur={() => setEditingCell(null)}
-                          className={cn("w-full h-full p-2 border-0 ring-0 focus-visible:ring-0", getCellClassName(cell))}
+                          onKeyDown={(e) => { if(e.key === 'Enter') setEditingCell(null)}}
+                          className={cn("w-full h-full p-2 border-0 ring-0 focus-visible:ring-0 bg-transparent", getCellClassName(cell))}
                         />
                       ) : (
                         <div className="flex items-center w-full h-full px-2">
