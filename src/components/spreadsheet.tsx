@@ -468,32 +468,39 @@ export function Spreadsheet() {
 
   useEffect(() => {
     if (!user) return;
-
     const sheetRef = doc(db, "users", user.uid, "sheets", sheetId);
-
+    
     const unsubscribe = onSnapshot(sheetRef, (doc) => {
-        if (doc.exists()) {
-            const docData = doc.data();
-            try {
-                const parsedData = JSON.parse(docData.cells);
-                setData(parsedData);
-            } catch(e) {
-                console.error("Error parsing sheet data from Firestore:", e);
-                 // If parsing fails, initialize with fresh data and save it.
-                const initialData = createInitialData();
-                setData(initialData);
-                setDoc(sheetRef, { cells: JSON.stringify(initialData) });
-            }
-        } else {
-            // Document doesn't exist, create it with initial data
-            const initialData = createInitialData();
-            setData(initialData);
-            setDoc(sheetRef, { cells: JSON.stringify(initialData) });
+      if (doc.exists()) {
+        try {
+          const docData = doc.data();
+          if (docData && docData.cells) {
+            const parsedData = JSON.parse(docData.cells);
+            setData(parsedData);
+          }
+        } catch (e) {
+          console.error("Error parsing sheet data from Firestore:", e);
+          const initialData = createInitialData();
+          setData(initialData);
         }
+      } else {
+        const initialData = createInitialData();
+        setData(initialData);
+        // Only write if the document doesn't exist.
+        setDoc(sheetRef, { cells: JSON.stringify(initialData) }).catch(e => console.error("Error creating sheet:", e));
+      }
+    }, (error) => {
+        console.error("Firestore snapshot error:", error);
+        toast({
+            variant: "destructive",
+            title: "Connection Error",
+            description: "Could not connect to the database. Please check your security rules and internet connection.",
+        });
     });
 
     return () => unsubscribe();
-  }, [user, sheetId]);
+  }, [user, sheetId, toast]);
+
 
   const updateData = (newData: CellData[][]) => {
     setData(newData);
