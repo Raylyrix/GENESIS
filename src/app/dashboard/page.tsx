@@ -1,3 +1,4 @@
+
 "use client";
 
 import { Spreadsheet } from "@/components/spreadsheet";
@@ -12,7 +13,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Loader2 } from "lucide-react";
 
-export default function AppPage() {
+export default function DashboardPage() {
   const { activeView, setActiveView } = useApp();
   const { user, loading } = useAuth();
   const router = useRouter();
