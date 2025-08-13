@@ -2,7 +2,14 @@
 "use client";
 
 import { useState, useMemo } from 'react';
-import { Bold, Italic, Underline, DollarSign, Percent, MoreVertical, Link as LinkIcon, BarChart } from 'lucide-react';
+import { 
+    Bold, Italic, Underline, DollarSign, Percent, MoreVertical, Link as LinkIcon, 
+    BarChart, Strikethrough, PaintBucket, Minus, Plus, Printer, Undo, Redo, 
+    Paintbrush, Sigma, Search, MessageSquare, Video, Clock, Star, Pilcrow,
+    ChevronDown, ChevronUp, ChevronsUpDown, AlignLeft, AlignCenter, AlignRight,
+    WrapText, AlignVerticalJustifyStart, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd,
+    ArrowUp, ArrowDown, Merge, Filter, Palette, MinusSquare, PanelBottom, PlusSquare
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -18,7 +25,19 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
+import { 
+    Menubar, MenubarContent, MenubarItem, MenubarMenu, 
+    MenubarSeparator, MenubarTrigger 
+} from '@/components/ui/menubar';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+  } from "@/components/ui/select"
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { ClientOnly } from './client-only';
@@ -31,6 +50,7 @@ type CellData = {
   isBold?: boolean;
   isItalic?: boolean;
   isUnderline?: boolean;
+  isStrikethrough?: boolean;
 };
 
 const initialData = Array.from({ length: ROWS }, () =>
@@ -38,12 +58,7 @@ const initialData = Array.from({ length: ROWS }, () =>
 );
 
 // Sample Data
-initialData[0][0] = { value: 'Company Name', isBold: true };
-initialData[0][1] = { value: 'Contact Person', isBold: true };
-initialData[0][2] = { value: 'Email', isBold: true };
-initialData[0][3] = { value: 'Status', isBold: true };
-initialData[0][4] = { value: 'Deal Value', isBold: true };
-
+initialData[0][0] = { value: "Type '=AI' to insert a Gemini prompt in any cell" };
 initialData[1][0] = { value: 'Innovate Inc.' };
 initialData[1][1] = { value: 'Jane Doe' };
 initialData[1][2] = { value: 'jane.doe@innovate.com' };
@@ -61,27 +76,151 @@ function SpreadsheetToolbar({ selectedCell, data, formula, onFormulaChange, onSt
     if (!selectedCell) return {};
     return data[selectedCell.row][selectedCell.col] || {};
   }, [selectedCell, data]);
+  
+  const { toast } = useToast();
+
+  const handleMenuClick = (action: string) => {
+    toast({ title: "Action", description: `${action} (mock)` });
+  };
+  
+  const toolbarButtons = [
+    { icon: Undo, action: 'Undo' },
+    { icon: Redo, action: 'Redo' },
+    { icon: Printer, action: 'Print' },
+    { icon: Paintbrush, action: 'Paint format' },
+  ];
+  
+  const formatButtons = [
+      { icon: Bold, style: 'isBold', variant: selectedCellStyle?.isBold },
+      { icon: Italic, style: 'isItalic', variant: selectedCellStyle?.isItalic },
+      { icon: Strikethrough, style: 'isStrikethrough', variant: selectedCellStyle?.isStrikethrough },
+      { icon: Palette, action: 'Text color' },
+  ];
 
   return (
-    <header className="p-2 border-b flex items-center gap-2 flex-wrap bg-background rounded-t-lg">
-      <Button variant={selectedCellStyle?.isBold ? "secondary" : "ghost"} size="icon" onClick={() => onStyleToggle('isBold')}><Bold className="h-4 w-4" /></Button>
-      <Button variant={selectedCellStyle?.isItalic ? "secondary" : "ghost"} size="icon" onClick={() => onStyleToggle('isItalic')}><Italic className="h-4 w-4" /></Button>
-      <Button variant={selectedCellStyle?.isUnderline ? "secondary" : "ghost"} size="icon" onClick={() => onStyleToggle('isUnderline')}><Underline className="h-4 w-4" /></Button>
-      <div className="w-px h-6 bg-border mx-2" />
-      <Button variant="ghost" size="icon"><DollarSign className="h-4 w-4" /></Button>
-      <Button variant="ghost" size="icon"><Percent className="h-4 w-4" /></Button>
-      <div className="flex-1 px-2">
-        <Input
-          placeholder="fx"
-          className="w-full bg-background"
-          value={formula}
-          onChange={onFormulaChange}
-          onFocus={onFormulaBarFocus}
-        />
+     <div className="bg-background rounded-t-lg border-b border-border">
+        {/* Top Header */}
+        <div className="flex items-center justify-between p-1 border-b">
+            <div className="flex items-center gap-2">
+                <Star className="w-5 h-5 text-yellow-500" />
+                <h1 className="text-lg font-semibold">spreadsheet</h1>
+                <Menubar className="border-0 p-0 h-auto">
+                    {['File', 'Edit', 'View', 'Insert', 'Format', 'Data', 'Tools', 'Extensions', 'Help'].map(menu => (
+                        <MenubarMenu key={menu}>
+                            <MenubarTrigger className="text-sm h-auto px-2 py-1">{menu}</MenubarTrigger>
+                             <MenubarContent>
+                                <MenubarItem>Action 1</MenubarItem>
+                                <MenubarItem>Action 2</MenubarItem>
+                                <MenubarSeparator />
+                                <MenubarItem>Action 3</MenubarItem>
+                            </MenubarContent>
+                        </MenubarMenu>
+                    ))}
+                </Menubar>
+            </div>
+            <div className="flex items-center gap-2">
+                <Button variant="ghost" size="icon" onClick={() => handleMenuClick('History')}><Clock className="h-5 w-5"/></Button>
+                <Button variant="ghost" size="icon" onClick={() => handleMenuClick('Comments')}><MessageSquare className="h-5 w-5"/></Button>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" onClick={() => handleMenuClick('Video Call')}><Video className="h-5 w-5"/></Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent>
+                        <DropdownMenuItem>Google Meet</DropdownMenuItem>
+                        <DropdownMenuItem>Zoom</DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+                <Button className="bg-blue-500 hover:bg-blue-600 text-white">Share</Button>
+                <div className="w-8 h-8 rounded-full bg-red-500 text-white flex items-center justify-center font-bold text-sm cursor-pointer">A</div>
+            </div>
+        </div>
+        {/* Toolbar */}
+        <header className="p-1 border-b flex items-center gap-1 flex-wrap bg-background">
+            <Button variant="ghost" size="sm" onClick={() => handleMenuClick('Search Menus')}><Search className="h-4 w-4 mr-1" />Menus</Button>
+            <div className="w-px h-6 bg-border mx-1" />
+            {toolbarButtons.map(({icon: Icon, action}) => 
+              <Button key={action} variant="ghost" size="icon" onClick={() => handleMenuClick(action)}><Icon className="h-5 w-5"/></Button>
+            )}
+            <div className="w-px h-6 bg-border mx-1" />
+             <Select defaultValue="100">
+                <SelectTrigger className="w-24 h-8 text-sm">
+                    <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                    {['50%', '75%', '90%', '100%', '125%', '150%', '200%'].map(zoom => <SelectItem key={zoom} value={zoom.replace('%', '')}>{zoom}</SelectItem>)}
+                </SelectContent>
+            </Select>
+            <div className="w-px h-6 bg-border mx-1" />
+            <Button variant="ghost" size="icon"><DollarSign className="h-5 w-5"/></Button>
+            <Button variant="ghost" size="icon"><Percent className="h-5 w-5"/></Button>
+            <div className="w-px h-6 bg-border mx-1" />
+            <Select defaultValue="Default">
+                <SelectTrigger className="w-32 h-8 text-sm">
+                    <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="Default">Default</SelectItem>
+                    <SelectItem value="Arial">Arial</SelectItem>
+                    <SelectItem value="Verdana">Verdana</SelectItem>
+                </SelectContent>
+            </Select>
+            <div className="flex items-center border rounded-md h-8">
+                <Button variant="ghost" size="icon" className="h-full w-8 border-r rounded-r-none"><Minus className="h-4 w-4" /></Button>
+                <Input type="number" defaultValue={10} className="w-12 h-full text-center border-0 focus-visible:ring-0 p-0" />
+                <Button variant="ghost" size="icon" className="h-full w-8 border-l rounded-l-none"><Plus className="h-4 w-4" /></Button>
+            </div>
+            <div className="w-px h-6 bg-border mx-1" />
+            {formatButtons.map(({icon: Icon, style, variant, action}) => (
+                <Button key={style || action} variant={variant ? "secondary" : "ghost"} size="icon" onClick={() => style ? onStyleToggle(style) : handleMenuClick(action)}>
+                    <Icon className="h-5 w-5" />
+                </Button>
+            ))}
+            <div className="w-px h-6 bg-border mx-1" />
+            {[
+                { icon: PaintBucket, action: 'Fill color' },
+                { icon: MinusSquare, action: 'Borders' },
+                { icon: Merge, action: 'Merge cells' },
+            ].map(({icon: Icon, action}) =>
+                <Button key={action} variant="ghost" size="icon" onClick={() => handleMenuClick(action)}><Icon className="h-5 w-5" /></Button>
+            )}
+            <div className="w-px h-6 bg-border mx-1" />
+            {[
+                { icon: AlignLeft, action: 'Align left' },
+                { icon: AlignVerticalJustifyCenter, action: 'Vertical align' },
+                { icon: WrapText, action: 'Text wrap' },
+            ].map(({icon: Icon, action}) =>
+                <Button key={action} variant="ghost" size="icon" onClick={() => handleMenuClick(action)}><Icon className="h-5 w-5" /></Button>
+            )}
+            <div className="w-px h-6 bg-border mx-1" />
+            {[
+                { icon: LinkIcon, action: 'Insert link' },
+                { icon: MessageSquare, action: 'Insert comment' },
+                { icon: BarChart, action: 'Insert chart' },
+                { icon: Filter, action: 'Create filter' },
+                { icon: Sigma, action: 'Functions' },
+            ].map(({icon: Icon, action}) =>
+                <Button key={action} variant="ghost" size="icon" onClick={() => handleMenuClick(action)}><Icon className="h-5 w-5" /></Button>
+            )}
+        </header>
+        {/* Formula Bar */}
+        <div className="flex items-center p-1 bg-background">
+            <div className="w-16 text-center text-sm font-mono text-muted-foreground border-r pr-2">
+              {selectedCell ? `${getColumnName(selectedCell.col)}${selectedCell.row + 1}` : 'A1'}
+            </div>
+            <Pilcrow className="h-5 w-5 mx-2 text-muted-foreground" />
+            <Input
+              placeholder="Enter value or formula"
+              className="w-full bg-background border-0 focus-visible:ring-0"
+              value={formula}
+              onChange={onFormulaChange}
+              onFocus={onFormulaBarFocus}
+            />
       </div>
-    </header>
+    </div>
   );
 }
+
+const getColumnName = (index: number) => String.fromCharCode(65 + index);
 
 export function Spreadsheet() {
   const [data, setData] = useState<CellData[][]>(initialData);
@@ -99,7 +238,8 @@ export function Spreadsheet() {
 
   const handleCellChange = (row: number, col: number, value: string) => {
     const newData = data.map(r => r.map(c => ({...c})));
-    newData[row][col].value = value;
+    const cell = newData[row][col]
+    cell.value = value;
     setData(newData);
   };
 
@@ -127,7 +267,8 @@ export function Spreadsheet() {
     return cn(
       cell.isBold && 'font-bold',
       cell.isItalic && 'italic',
-      cell.isUnderline && 'underline'
+      cell.isUnderline && 'underline',
+      cell.isStrikethrough && 'line-through'
     );
   };
   
@@ -138,8 +279,6 @@ export function Spreadsheet() {
     newData[row][col][style] = !newData[row][col][style];
     setData(newData);
   };
-
-  const getColumnName = (index: number) => String.fromCharCode(65 + index);
   
   const handleFormulaBarFocus = () => {
     if(selectedCell) {
@@ -170,22 +309,22 @@ export function Spreadsheet() {
   return (
     <div className="flex flex-col h-full bg-card shadow-sm p-4">
        <ClientOnly>
-        <SpreadsheetToolbar
-          selectedCell={selectedCell}
-          data={data}
-          formula={formula}
-          onFormulaChange={handleFormulaChange}
-          onStyleToggle={toggleStyle}
-          onFormulaBarFocus={handleFormulaBarFocus}
-        />
-      </ClientOnly>
-      <div className="flex-1 overflow-auto border-x border-b rounded-b-lg">
+            <SpreadsheetToolbar
+                selectedCell={selectedCell}
+                data={data}
+                formula={formula}
+                onFormulaChange={handleFormulaChange}
+                onStyleToggle={toggleStyle}
+                onFormulaBarFocus={handleFormulaBarFocus}
+            />
+       </ClientOnly>
+      <div className="flex-1 overflow-auto border-x border-b">
         <Table className="border-collapse">
           <TableHeader className="sticky top-0 bg-card z-10">
             <TableRow>
-              <TableHead className="w-12 text-center sticky left-0 bg-card z-20 select-none">#</TableHead>
+              <TableHead className="w-12 text-center sticky left-0 bg-secondary z-20 select-none">#</TableHead>
               {Array.from({ length: COLS }).map((_, colIndex) => (
-                <TableHead key={colIndex} className="text-center select-none min-w-[150px]">
+                <TableHead key={colIndex} className="text-center select-none min-w-[150px] bg-secondary">
                   {getColumnName(colIndex)}
                 </TableHead>
               ))}
@@ -194,7 +333,7 @@ export function Spreadsheet() {
           <TableBody>
             {data.map((row, rowIndex) => (
               <TableRow key={rowIndex}>
-                <TableCell className="w-12 text-center font-semibold text-muted-foreground sticky left-0 bg-card z-10 select-none">{rowIndex + 1}</TableCell>
+                <TableCell className="w-12 text-center font-semibold text-muted-foreground sticky left-0 bg-secondary z-10 select-none">{rowIndex + 1}</TableCell>
                 {row.map((cell, colIndex) => {
                   const isSelected = selectedCell?.row === rowIndex && selectedCell?.col === colIndex;
                   const isEditing = editingCell?.row === rowIndex && editingCell?.col === colIndex;
@@ -202,7 +341,7 @@ export function Spreadsheet() {
                   return (
                     <TableCell
                       key={colIndex}
-                      className={cn("p-0 border m-0 h-10 min-w-[150px] group", isSelected && 'ring-2 ring-primary ring-inset z-10')}
+                      className={cn("p-0 border m-0 h-9 min-w-[150px] group", isSelected && 'ring-2 ring-primary ring-inset z-10 bg-blue-50')}
                       onClick={() => handleSelectCell(rowIndex, colIndex)}
                       onDoubleClick={() => handleDoubleClick(rowIndex, colIndex)}
                     >
@@ -230,6 +369,23 @@ export function Spreadsheet() {
             ))}
           </TableBody>
         </Table>
+      </div>
+      <div className="flex items-center gap-2 p-1 border-t bg-background rounded-b-lg">
+          <Button variant="ghost" size="icon"><PlusSquare className="h-5 w-5" /></Button>
+          <Button variant="ghost" size="icon"><PanelBottom className="h-5 w-5" /></Button>
+          <div className="flex items-center">
+            <Button variant="secondary" size="sm" className="rounded-r-none border-r-0 h-8">Sheet1</Button>
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button variant="secondary" size="icon" className="h-8 w-8 rounded-l-none border-l-0"><ChevronDown className="h-4 w-4" /></Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                    <DropdownMenuItem>Rename</DropdownMenuItem>
+                    <DropdownMenuItem>Delete</DropdownMenuItem>
+                    <DropdownMenuItem>Duplicate</DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
       </div>
     </div>
   );
