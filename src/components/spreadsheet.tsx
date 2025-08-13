@@ -56,13 +56,14 @@ import { doc, setDoc, onSnapshot, getDoc, collection, addDoc } from "firebase/fi
 import { debounce } from 'lodash';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useApp } from '@/context/app-context';
+import { useSidebar } from './ui/sidebar';
 
 
 const COLS = 1000;
 const ROWS = 10000;
 
 
-type CellData = {
+export type CellData = {
   value: string;
   isBold?: boolean;
   isItalic?: boolean;
@@ -408,7 +409,8 @@ export function Spreadsheet() {
   const [sheetId, setSheetId] = useState<string | null>(null);
   const { toast } = useToast();
   const { user } = useAuth();
-  const { setActiveView } = useApp();
+  const { setSheetData } = useApp();
+  const { setOpen, setAiCommand } = useSidebar();
 
   const parentRef = useRef<HTMLDivElement>(null);
 
@@ -441,14 +443,15 @@ export function Spreadsheet() {
     if (!user) return;
     try {
       const sheetsCollection = collection(db, "users", user.uid, "sheets");
-      // Check for existing sheets first to determine if we should create a new one.
+      const newSheetData = createInitialData();
       const newSheetDoc = await addDoc(sheetsCollection, {
         title: "Untitled Spreadsheet",
-        cells: JSON.stringify(createInitialData()),
+        cells: JSON.stringify(newSheetData),
         createdAt: new Date()
       });
       setSheetId(newSheetDoc.id);
-      setData(createInitialData()); // Set local data to initial state
+      setData(newSheetData);
+      setSheetData(newSheetData)
       toast({ title: "New Sheet Created", description: "A new blank spreadsheet has been created." });
     } catch (error) {
       console.error("Error creating new sheet:", error);
@@ -459,36 +462,32 @@ export function Spreadsheet() {
  useEffect(() => {
     if (!user) return;
     
-    // For simplicity, we'll load the first sheet or create a new one.
-    // A proper implementation would involve a sheet list/picker.
     const bootstrapSheet = async () => {
-        const sheetRef = doc(db, "users", user.uid, "sheets", "default"); // Use a predictable ID
+        const sheetRef = doc(db, "users", user.uid, "sheets", "default");
         const docSnap = await getDoc(sheetRef);
 
+        let currentData;
         if (docSnap.exists()) {
             try {
                 const docData = docSnap.data();
                 if (docData && docData.cells) {
-                    const parsedData = JSON.parse(docData.cells);
-                    setData(parsedData);
-                    setSheetId("default");
+                    currentData = JSON.parse(docData.cells);
                 }
             } catch (e) {
-                console.error("Error parsing sheet data from Firestore:", e);
-                setData(createInitialData());
-                setSheetId("default");
+                console.error("Error parsing sheet data, resetting:", e);
+                currentData = createInitialData();
             }
         } else {
-            // Document doesn't exist, create it with initial data
-            const initialData = createInitialData();
+            currentData = createInitialData();
             await setDoc(sheetRef, { 
-                cells: JSON.stringify(initialData), 
+                cells: JSON.stringify(currentData), 
                 title: "My First Spreadsheet",
                 createdAt: new Date() 
             });
-            setData(initialData);
-            setSheetId("default");
         }
+        setData(currentData);
+        setSheetData(currentData);
+        setSheetId("default");
     };
     
     if (!sheetId) {
@@ -502,12 +501,12 @@ export function Spreadsheet() {
                 try {
                     const docData = doc.data();
                     if (docData && docData.cells) {
-                        const parsedData = JSON.parse(docData.cells);
-                        setData(parsedData);
+                       const parsedData = JSON.parse(docData.cells);
+                       setData(parsedData);
+                       setSheetData(parsedData);
                     }
                 } catch (e) {
                     console.error("Error parsing sheet data from Firestore:", e);
-                    // Avoid resetting data if parse fails, could be a transient issue
                 }
             }
         }, (error) => {
@@ -515,15 +514,16 @@ export function Spreadsheet() {
             toast({
                 variant: "destructive",
                 title: "Connection Error",
-                description: "Could not connect to the database. Please check your security rules and internet connection.",
+                description: "Could not connect to the database. Check security rules and internet connection.",
             });
         });
         return () => unsubscribe();
     }
-  }, [user, sheetId, toast]);
+  }, [user, sheetId, toast, setSheetData]);
 
   const updateData = (newData: Record<string, CellData>) => {
     setData(newData);
+    setSheetData(newData);
     if (sheetId) {
       debouncedSave(sheetId, newData);
     }
@@ -560,10 +560,9 @@ export function Spreadsheet() {
         }
     } else if (value.toLowerCase().startsWith('@genesis')) {
         const command = value.substring(8).trim();
-        // Set the command in context and open the AI sidebar
-        // This requires a new context value, which I'll add to AppContext
-        setActiveView({type: 'ai', command: command});
-        newData[key] = { ...cell, value: '' }; // Clear the cell after command
+        setAiCommand(command);
+        setOpen(true);
+        newData[key] = { ...cell, value: '' }; 
     } else {
         newData[key] = { ...cell, value };
     }
@@ -627,8 +626,6 @@ export function Spreadsheet() {
   
   const handleDownloadCSV = () => {
     let csvContent = "";
-    // This is a naive implementation. A real implementation would need to handle
-    // complex data, escaping, and large datasets more gracefully.
     const maxRow = Math.max(...Object.keys(data).map(k => parseInt(k.split(':')[0], 10)));
     const maxCol = Math.max(...Object.keys(data).map(k => parseInt(k.split(':')[1], 10)));
 
@@ -636,7 +633,6 @@ export function Spreadsheet() {
         const row = [];
         for (let j = 0; j <= maxCol; j++) {
             const cellValue = data[`${i}:${j}`]?.value || "";
-            // Handle commas and quotes
             const escapedValue = `"${cellValue.replace(/"/g, '""')}"`;
             row.push(escapedValue);
         }
@@ -827,5 +823,3 @@ export function Spreadsheet() {
     </div>
   );
 }
-
-    

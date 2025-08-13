@@ -12,9 +12,7 @@ import { useAuth } from "@/context/auth-context";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Loader2 } from "lucide-react";
-import { SidebarProvider, Sidebar, SidebarInset, SidebarTrigger, SidebarHeader } from "@/components/ui/sidebar";
-import { Button } from "@/components/ui/button";
-import { Rocket } from "lucide-react";
+import { SidebarProvider, Sidebar } from "@/components/ui/sidebar";
 
 export default function DashboardPage() {
   const { activeView, setActiveView } = useApp();
@@ -42,22 +40,12 @@ export default function DashboardPage() {
           <DynamicIsland />
         </ClientOnly>
         <div className="flex flex-1 overflow-hidden">
+            <main className="flex-1 overflow-hidden p-4">
+              <Spreadsheet />
+            </main>
             <Sidebar>
-                <SidebarHeader>
-                    <div className="flex items-center gap-2">
-                        <div className="p-2 bg-primary/20 rounded-lg">
-                           <Rocket className="h-5 w-5 text-primary" />
-                        </div>
-                        <h2 className="text-lg font-semibold">Genesis AI</h2>
-                    </div>
-                </SidebarHeader>
                 <GenesisChat />
             </Sidebar>
-            <SidebarInset>
-                 <main className="flex-1 overflow-hidden p-4">
-                    <Spreadsheet />
-                </main>
-            </SidebarInset>
         </div>
         
         <EmailComposer 

@@ -6,9 +6,11 @@ import { Mail, Calendar, Bot } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useApp } from '@/context/app-context';
 import { cn } from '@/lib/utils';
+import { useSidebar } from './ui/sidebar';
 
 export function DynamicIsland() {
   const { setActiveView, activeView } = useApp();
+  const { setOpen: setSidebarOpen } = useSidebar();
   const [isExpanded, setIsExpanded] = useState(false);
   const [isHovering, setIsHovering] = useState(false);
 
@@ -19,7 +21,13 @@ export function DynamicIsland() {
   ];
 
   const toggleView = (view) => {
-    setActiveView(activeView === view ? null : view);
+    if (view === 'ai') {
+        setSidebarOpen(prev => !prev);
+        setActiveView(null);
+    } else {
+        setActiveView(activeView === view ? null : view);
+        setSidebarOpen(false);
+    }
   };
 
   const handleIslandClick = () => {
